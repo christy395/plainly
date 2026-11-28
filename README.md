@@ -709,7 +709,7 @@ This release does not include Rust or Go compiler backends. The existing native 
 - Bytecode v1 is a compute-only subset; it does not support files, memory, websites, or bots.
 - The provider process adapter has an in-memory registry and does not implement persistent job recovery, customer authentication, billing, or OS isolation. Its stop operation validates finite timeouts, and Discord Gateway sessions poll provider stop requests during receive waits.
 - The native compiler supports only a subset of the language and produces an executable with the privileges of the account running it.
-- The independent core is a preview and does not yet provide static type checking, functions, records, modules, compilation, browser execution, or full feature parity with the legacy language. Its documented resource limits are not a sandbox.
+- The independent core interpreter is a preview and does not yet provide static type checking, records, modules, browser execution, or full feature parity with the legacy language. Its bytecode compiler/VM does not yet support user-defined functions. Its documented resource limits are not a sandbox.
 - The browser editor and legacy Python runtime support different language subsets. The browser editor is the portable option on modern phones and tablets; the Python CLI is for Python-capable desktop environments, and native Android/iOS packaging remains planned.
 
 ## Roadmap
