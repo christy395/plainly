@@ -448,7 +448,7 @@ class Parser:
                         if expect_name:
                             if item.kind != "identifier" or item.value.lower() in _RESERVED_NAME_WORDS:
                                 raise PlainlyCoreError("function parameters must be simple names", line)
-                            param = item.value.lower()
+                            param = item.value
                             if param in params:
                                 raise PlainlyCoreError("duplicate function parameter", line)
                             params.append(param)
