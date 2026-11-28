@@ -68,15 +68,18 @@ The existing full-featured interpreter and browser editor do not support exactly
 
 Plainly 1.5.0 starts a separate implementation of the language from its foundations. The independent core includes its own tokenizer, parser, abstract syntax tree, and interpreter. Programs executed by this core are not translated into Python, JavaScript, or C.
 
-This first preview supports multi-word variable names, `say` / `show` / `display` / `print` output statements, numbers, text, yes/no values, lists, arithmetic, comparisons, boolean logic, conditions, while loops, repeat loops, and a small set of built-in functions, including safe one-based list access with `at(list, position)`. It includes explicit limits for source size, token count, nesting, variables, aggregate runtime values, text, collections, numeric magnitude, execution steps, and cumulative output. Source files are opened with bounded descriptor-based checks and no-follow behavior where supported. These are defense-in-depth controls, not a secure sandbox.
+This preview supports multi-word variable names, `say` / `show` / `display` / `print` output statements, numbers, text, yes/no values, lists, arithmetic, comparisons, boolean logic, conditions, while loops, repeat loops, built-in functions, and user-defined functions with parameters and return values. Function calls have a bounded depth of 64. Safe one-based list access is available through `at(list, position)`. It includes explicit limits for source size, token count, nesting, variables, aggregate runtime values, text, collections, numeric magnitude, execution steps, and cumulative output. Source files are opened with bounded descriptor-based checks and no-follow behavior where supported. These are defense-in-depth controls, not a secure sandbox.
 
 Try it:
 
 ~~~plain
-let score be 10
-set score to score plus 5
-if score is at least 15 then
-say "Plainly is running its own interpreter"
+define calculate(price, quantity) do
+return price times quantity
+end define
+
+let total be calculate(12, 4)
+if total is at least 40 then
+say "Plainly functions are working"
 otherwise
 say "Try again"
 end if
@@ -93,7 +96,7 @@ plainly core-execute core_hello.core.pbc
 
 Read the exact grammar and current limits in [LANGUAGE_SPEC.md](LANGUAGE_SPEC.md). Review the independent core's trust boundaries in [CORE_THREAT_MODEL.md](CORE_THREAT_MODEL.md).
 
-**Important:** this is the beginning of the rebuild, not full feature parity. The older `run`, `check`, `build`, `native`, `compile`, and `execute` commands still use the 1.4 implementation. The independent core now has its own AST-to-bytecode compiler and bounded virtual machine through `core-compile` and `core-execute`. It does not yet have user-defined functions, records, modules, static type declarations, a browser target, or a production web framework. Those remain planned stages, not shipped features.
+**Important:** this is the beginning of the rebuild, not full feature parity. The older `run`, `check`, `build`, `native`, `compile`, and `execute` commands still use the 1.4 implementation. The independent core interpreter now supports user-defined functions with parameters, local variables, return values, forward references, and bounded recursion. The independent bytecode compiler/VM remains a smaller compute-only subset and does not yet compile user-defined functions. Records, modules, static type declarations, a browser target, and a production web framework are still planned. Those remain planned stages, not shipped features.
 
 ## Installation
 
@@ -747,7 +750,9 @@ This release does not include Rust or Go compiler backends. The existing native 
 - [x] Expose `core-compile` and `core-execute` commands for independent core bytecode.
 - [x] Add differential tests comparing independent interpreter and VM behavior, plus malformed/tampered bytecode and execution-budget tests.
 - [x] Add multi-word variable names (up to six words) and beginner-friendly `show` / `display` / `print` aliases to the independent core, with interpreter and bytecode regression coverage.
-- [ ] Add static type checking, functions, records, modules, packages, error handling, and a versioned standard library to the independent core.
+- [x] Add user-defined functions with parameters, local scopes, return values, forward references, and bounded recursion to the independent core interpreter.
+- [ ] Add matching user-defined function support to the independent bytecode compiler and VM.
+- [ ] Add static type checking, records, modules, packages, error handling, and a versioned standard library to the independent core.
 - [ ] Create a browser compilation target using WebAssembly, with Plainly-owned browser APIs and no user-authored JavaScript requirement.
 - [ ] Build Plainly's full frontend system for page structure, styling, browser events, accessibility, and component composition. The browser editor now has beginner starters, searchable lessons, and insertable syntax examples.
 - [ ] Add a backend and web application framework with HTTP routing, database drivers, authentication primitives, and safe secret handling.
