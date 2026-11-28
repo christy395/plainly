@@ -228,6 +228,32 @@ class PlainlyCoreTests(unittest.TestCase):
         with self.assertRaisesRegex(core.PlainlyCoreError, "expects 2 inputs"):
             core.run_source(source)
 
+    def test_function_parameter_names_preserve_case(self):
+        source = (
+            "define identity(Value) do\n"
+            "return Value\n"
+            "end define\n"
+            "say identity(9)\n"
+        )
+        self.assertEqual(core.run_source(source), "9\n")
+
+    def test_zero_argument_function(self):
+        source = "define answer() do\nreturn 42\nend define\nsay answer()\n"
+        self.assertEqual(core.run_source(source), "42\n")
+
+    def test_return_inside_nested_branch(self):
+        source = (
+            "define absolute(value) do\n"
+            "if value is less than 0 then\n"
+            "return -value\n"
+            "end if\n"
+            "return value\n"
+            "end define\n"
+            "say absolute(-7)\n"
+            "say absolute(7)\n"
+        )
+        self.assertEqual(core.run_source(source), "7\n7\n")
+
 
 if __name__ == "__main__":
     unittest.main()
