@@ -10,7 +10,7 @@ import math
 import re
 from dataclasses import dataclass
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 MAX_SOURCE_BYTES = 1024 * 1024
 MAX_LINE_LENGTH = 8192
 MAX_SOURCE_LINES = 100000
@@ -83,7 +83,7 @@ _RESERVED_NAME_WORDS = frozenset({
     "divided", "by", "less", "greater", "at", "most", "least",
     "be", "to", "then", "do", "otherwise", "end",
     "let", "set", "say", "show", "display", "print",
-    "if", "while", "repeat", "note",
+    "if", "while", "repeat", "note", "define", "return",
 })
 
 
@@ -349,7 +349,7 @@ class Parser:
             raise PlainlyCoreError("expected an expression")
         return ExpressionParser(tokens).finish()
 
-    def block(self, stop_words=(), depth=0):
+    def block(self, stop_words=(), depth=0, in_function=False):
         if depth > MAX_AST_DEPTH:
             token = self.peek()[0] if self.peek() else None
             raise PlainlyCoreError("block nesting is too deep", token.line if token else None)
@@ -400,14 +400,14 @@ class Parser:
                 if len(tokens) < 3 or words[-1] != "then":
                     raise PlainlyCoreError("use: if expression then", line)
                 condition = self.expression(tokens[1:-1])
-                body = self.block(("otherwise",), depth + 1)
+                body = self.block(("otherwise",), depth + 1, in_function)
                 alternate = ()
                 if self.peek() and self.line_text(self.peek())[0] == "otherwise":
                     other = self.peek()
                     if len(other) != 1:
                         raise PlainlyCoreError("'otherwise' must be on its own line", other[0].line)
                     self.pos += 1
-                    alternate = self.block(depth=depth + 1)
+                    alternate = self.block(depth=depth + 1, in_function=in_function)
                 if not self.peek() or self.line_text(self.peek()) != ["end", "if"]:
                     raise PlainlyCoreError("if block needs 'end if'", line)
                 self.pos += 1
@@ -416,7 +416,7 @@ class Parser:
                 if len(tokens) < 3 or words[-1] != "do":
                     raise PlainlyCoreError("use: while expression do", line)
                 condition = self.expression(tokens[1:-1])
-                body = self.block(depth=depth + 1)
+                body = self.block(depth=depth + 1, in_function=in_function)
                 if not self.peek() or self.line_text(self.peek()) != ["end", "while"]:
                     raise PlainlyCoreError("while block needs 'end while'", line)
                 self.pos += 1
@@ -425,11 +425,49 @@ class Parser:
                 if len(tokens) < 4 or words[-2:] != ["times", "do"]:
                     raise PlainlyCoreError("use: repeat number times do", line)
                 count = self.expression(tokens[1:-2])
-                body = self.block(depth=depth + 1)
+                body = self.block(depth=depth + 1, in_function=in_function)
                 if not self.peek() or self.line_text(self.peek()) != ["end", "repeat"]:
                     raise PlainlyCoreError("repeat block needs 'end repeat'", line)
                 self.pos += 1
                 result.append(Statement("repeat", None, count, tuple(body), (), line))
+            elif first == "define":
+                if depth != 0 or in_function:
+                    raise PlainlyCoreError("function definitions must be at the top level", line)
+                if len(tokens) < 5 or tokens[1].kind != "identifier" or tokens[2].value != "(":
+                    raise PlainlyCoreError("use: define name(parameter, parameter) do", line)
+                name = words[1]
+                if not _NAME_WORD.fullmatch(name) or name in _RESERVED_NAME_WORDS:
+                    raise PlainlyCoreError("invalid function name", line)
+                if words[-1] != "do" or tokens[-2].value != ")":
+                    raise PlainlyCoreError("function definition must end with ') do'", line)
+                params = []
+                param_tokens = tokens[3:-2]
+                if param_tokens:
+                    expect_name = True
+                    for item in param_tokens:
+                        if expect_name:
+                            if item.kind != "identifier" or item.value.lower() in _RESERVED_NAME_WORDS:
+                                raise PlainlyCoreError("function parameters must be simple names", line)
+                            param = item.value.lower()
+                            if param in params:
+                                raise PlainlyCoreError("duplicate function parameter", line)
+                            params.append(param)
+                        elif item.value != ",":
+                            raise PlainlyCoreError("separate function parameters with commas", line)
+                        expect_name = not expect_name
+                    if expect_name:
+                        raise PlainlyCoreError("function parameter list cannot end with a comma", line)
+                if len(params) > 16:
+                    raise PlainlyCoreError("a function may have at most 16 parameters", line)
+                body = self.block(depth=depth + 1, in_function=True)
+                if not self.peek() or self.line_text(self.peek()) != ["end", "define"]:
+                    raise PlainlyCoreError("function definition needs 'end define'", line)
+                self.pos += 1
+                result.append(Statement("define", name, tuple(params), tuple(body), (), line))
+            elif first == "return":
+                if not in_function:
+                    raise PlainlyCoreError("'return' can only be used inside a function", line)
+                result.append(Statement("return", None, self.expression(tokens[1:]), (), (), line))
             elif first == "otherwise" or first == "end":
                 raise PlainlyCoreError("unexpected block ending", line)
             else:
@@ -462,11 +500,18 @@ def _is_number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+class _ReturnSignal(Exception):
+    def __init__(self, value):
+        self.value = value
+
+
 class Interpreter:
     def __init__(self, output=None, max_steps=MAX_STEPS):
         if isinstance(max_steps, bool) or not isinstance(max_steps, int) or not 1 <= max_steps <= MAX_STEPS:
             raise PlainlyCoreError("execution budget must be an integer from 1 to %d" % MAX_STEPS)
         self.variables = {}
+        self.functions = {}
+        self.call_depth = 0
         self.output = output if output is not None else []
         self.output_bytes = 0
         self.steps = max_steps
@@ -555,6 +600,30 @@ class Interpreter:
                     raise PlainlyCoreError(value + " needs a list of numbers", expr.line)
                 result = max(args[0]) if value == "largest" else min(args[0])
                 return self.checked_number(result, expr.line)
+            function = self.functions.get(value)
+            if function is not None:
+                parameters, body = function
+                if len(args) != len(parameters):
+                    raise PlainlyCoreError(
+                        "function %r expects %d inputs but received %d" % (value, len(parameters), len(args)),
+                        expr.line,
+                    )
+                if self.call_depth >= 64:
+                    raise PlainlyCoreError("function call depth limit exceeded", expr.line)
+                previous = self.variables
+                self.variables = {}
+                self.call_depth += 1
+                try:
+                    for name, argument in zip(parameters, args):
+                        self.store_value(name, argument, expr.line, True)
+                    try:
+                        self.execute_block(body)
+                    except _ReturnSignal as signal:
+                        return signal.value
+                    return False
+                finally:
+                    self.call_depth -= 1
+                    self.variables = previous
             raise PlainlyCoreError("unknown function or wrong inputs for %r" % value, expr.line)
 
         left = self.evaluate(expr.children[0])
@@ -619,8 +688,19 @@ class Interpreter:
 
     def execute_block(self, statements):
         for statement in statements:
+            if statement.kind == "define":
+                if statement.value in self.functions:
+                    raise PlainlyCoreError("function %r is already defined" % statement.value, statement.line)
+                self.functions[statement.value] = (statement.expression, statement.body)
+        for statement in statements:
             self.tick(statement.line)
             kind = statement.kind
+            if kind == "define":
+                continue
+            if kind == "return":
+                if self.call_depth <= 0:
+                    raise PlainlyCoreError("'return' can only run inside a function", statement.line)
+                raise _ReturnSignal(self.evaluate(statement.expression))
             if kind == "let":
                 if statement.value in self.variables:
                     raise PlainlyCoreError("name %r has already been declared" % statement.value, statement.line)
