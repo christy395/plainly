@@ -3,7 +3,7 @@
 
 This module deliberately does not generate or execute Python, JavaScript, or C.
 It tokenizes Plainly source, parses it into a Plainly AST, and interprets that AST.
-The first core release is intentionally small; see LANGUAGE_SPEC.md.
+The independent core is developed in staged, compatible milestones; see LANGUAGE_SPEC.md.
 """
 import json
 import math
@@ -85,6 +85,10 @@ _RESERVED_NAME_WORDS = frozenset({
     "be", "to", "then", "do", "otherwise", "end",
     "let", "set", "say", "show", "display", "print",
     "if", "while", "repeat", "note", "define", "return",
+})
+
+_BUILTIN_FUNCTIONS = frozenset({
+    "length", "at", "sqrt", "absolute", "largest", "smallest",
 })
 
 
@@ -437,7 +441,7 @@ class Parser:
                 if len(tokens) < 5 or tokens[1].kind != "identifier" or tokens[2].value != "(":
                     raise PlainlyCoreError("use: define name(parameter, parameter) do", line)
                 name = words[1]
-                if not _NAME_WORD.fullmatch(name) or name in _RESERVED_NAME_WORDS:
+                if not _NAME_WORD.fullmatch(name) or name in _RESERVED_NAME_WORDS or name in _BUILTIN_FUNCTIONS:
                     raise PlainlyCoreError("invalid function name", line)
                 if words[-1] != "do" or tokens[-2].value != ")":
                     raise PlainlyCoreError("function definition must end with ') do'", line)
