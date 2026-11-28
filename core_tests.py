@@ -178,53 +178,53 @@ class PlainlyCoreTests(unittest.TestCase):
 
     def test_user_defined_function_with_parameters_and_return(self):
         source = (
-            "define add(a, b) do\\n"
-            "return a plus b\\n"
-            "end define\\n"
-            "say add(20, 22)\\n"
+            "define add(a, b) do\n"
+            "return a plus b\n"
+            "end define\n"
+            "say add(20, 22)\n"
         )
-        self.assertEqual(core.run_source(source), "42\\n")
+        self.assertEqual(core.run_source(source), "42\n")
 
     def test_function_local_variables_do_not_leak(self):
         source = (
-            "define calculate(value) do\\n"
-            "let doubled be value times 2\\n"
-            "return doubled\\n"
-            "end define\\n"
-            "say calculate(8)\\n"
+            "define calculate(value) do\n"
+            "let doubled be value times 2\n"
+            "return doubled\n"
+            "end define\n"
+            "say calculate(8)\n"
         )
-        self.assertEqual(core.run_source(source), "16\\n")
+        self.assertEqual(core.run_source(source), "16\n")
         with self.assertRaisesRegex(core.PlainlyCoreError, "unknown name"):
-            core.run_source(source + "say doubled\\n")
+            core.run_source(source + "say doubled\n")
 
     def test_functions_can_call_later_definitions(self):
         source = (
-            "define first(value) do\\n"
-            "return second(value) plus 1\\n"
-            "end define\\n"
-            "define second(value) do\\n"
-            "return value times 2\\n"
-            "end define\\n"
-            "say first(20)\\n"
+            "define first(value) do\n"
+            "return second(value) plus 1\n"
+            "end define\n"
+            "define second(value) do\n"
+            "return value times 2\n"
+            "end define\n"
+            "say first(20)\n"
         )
-        self.assertEqual(core.run_source(source), "41\\n")
+        self.assertEqual(core.run_source(source), "41\n")
 
     def test_recursive_function_obeys_execution_budget(self):
         source = (
-            "define forever(value) do\\n"
-            "return forever(value plus 1)\\n"
-            "end define\\n"
-            "say forever(0)\\n"
+            "define forever(value) do\n"
+            "return forever(value plus 1)\n"
+            "end define\n"
+            "say forever(0)\n"
         )
         with self.assertRaisesRegex(core.PlainlyCoreError, "function call depth limit|step limit"):
             core.run_source(source, max_steps=5000)
 
     def test_return_is_rejected_outside_function(self):
         with self.assertRaisesRegex(core.PlainlyCoreError, "only be used inside"):
-            core.check_source("return 1\\n")
+            core.check_source("return 1\n")
 
     def test_function_parameter_count_is_checked(self):
-        source = "define add(a, b) do\\nreturn a plus b\\nend define\\nsay add(1)\\n"
+        source = "define add(a, b) do\nreturn a plus b\nend define\nsay add(1)\n"
         with self.assertRaisesRegex(core.PlainlyCoreError, "expects 2 inputs"):
             core.run_source(source)
 
