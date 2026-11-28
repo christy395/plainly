@@ -1,4 +1,4 @@
-# Plainly language specification — Core 0.1
+# Plainly language specification — Core 0.2
 
 This document specifies the independent Plainly core interpreter introduced in 1.5.0. It is a deliberately small foundation, not a claim that all planned Plainly features already exist.
 
@@ -108,7 +108,22 @@ The first core includes these built-in functions:
 - absolute(number) returns the absolute value.
 - largest(list) and smallest(list) accept non-empty lists of numbers.
 
-Function declarations, user-defined functions, records, nullable/maybe values, modules, imports, exceptions, asynchronous tasks, and static type declarations are not implemented in this core yet.
+### User-defined functions (Core 0.2 interpreter)
+
+The independent core interpreter supports top-level function definitions. Function names and parameters are single identifiers; parameters are comma-separated. Functions have local variables and return a value with `return`. Functions may call definitions that appear later in the file and may call themselves, subject to a maximum call depth of 64. A function that reaches its end without returning produces `no`.
+
+~~~plain
+define multiply(a, b) do
+let result be a times b
+return result
+end define
+
+say multiply(6, 7)
+~~~
+
+Function declarations are registered before the main program executes. Function definitions must be at the top level; nested function definitions are rejected. `return` is only valid inside a function. The independent AST-to-bytecode compiler and VM do not yet support user-defined functions, so `core-compile` rejects programs containing them rather than silently changing their behavior.
+
+Records, nullable/maybe values, modules, imports, exceptions, asynchronous tasks, and static type declarations are not implemented in this core yet.
 
 ## Current core limits
 
@@ -126,6 +141,7 @@ Function declarations, user-defined functions, records, nullable/maybe values, m
 | Declared variables | 10,000 |
 | Aggregate runtime values | 100,000 |
 | Numeric magnitude | 10^100 |
+| Function call depth | 64 |
 
 The runtime also validates caller-supplied execution budgets and safely opens source files with descriptor-based checks, strict UTF-8 decoding, bounded reads, and no-follow behavior where the operating system supports it. Limits are defense-in-depth against accidental resource exhaustion. They do not turn the interpreter into a secure sandbox.
 
