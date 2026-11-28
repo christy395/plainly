@@ -223,6 +223,11 @@ class PlainlyCoreTests(unittest.TestCase):
         with self.assertRaisesRegex(core.PlainlyCoreError, "only be used inside"):
             core.check_source("return 1\n")
 
+    def test_user_function_cannot_shadow_builtin(self):
+        source = "define length(value) do\nreturn value\nend define\nsay length(1)\n"
+        with self.assertRaisesRegex(core.PlainlyCoreError, "invalid function name"):
+            core.check_source(source)
+
     def test_function_parameter_count_is_checked(self):
         source = "define add(a, b) do\nreturn a plus b\nend define\nsay add(1)\n"
         with self.assertRaisesRegex(core.PlainlyCoreError, "expects 2 inputs"):
