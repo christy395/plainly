@@ -22,6 +22,10 @@
 
 
 ## Unreleased
+- Add top-level user-defined functions to the independent core interpreter, including parameters, local variables, return values, forward references, and a 64-level call-depth limit.
+- Add regression tests for function calls, local scope isolation, forward references, recursion limits, invalid returns, and argument counts.
+- Advance the independent core language specification to Core 0.2; bytecode compilation of user-defined functions remains planned.
+
 
 - Make beginner editor helper setup tolerate lightweight DOM environments without optional selector APIs.
 - Correct the existing bytecode list-access test's expected newline characters.
