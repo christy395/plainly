@@ -510,6 +510,7 @@ class Interpreter:
         if isinstance(max_steps, bool) or not isinstance(max_steps, int) or not 1 <= max_steps <= MAX_STEPS:
             raise PlainlyCoreError("execution budget must be an integer from 1 to %d" % MAX_STEPS)
         self.variables = {}
+        self.active_frames = [self.variables]
         self.functions = {}
         self.call_depth = 0
         self.output = output if output is not None else []
@@ -533,9 +534,12 @@ class Interpreter:
         return value
 
     def store_value(self, name, value, line, is_new):
-        if is_new and len(self.variables) >= MAX_VARIABLES:
-            raise PlainlyCoreError("program declares too many variables", line)
-        pending = [value] + [v for key, v in self.variables.items() if key != name]
+        if is_new and sum(len(frame) for frame in self.active_frames) >= MAX_VARIABLES:
+            raise PlainlyCoreError("program declares too many variables across active calls", line)
+        pending = [value]
+        for frame in self.active_frames:
+            pending.extend(v for key, v in frame.items()
+                           if not (frame is self.variables and key == name))
         total = 0
         text_bytes = 0
         while pending:
@@ -612,6 +616,7 @@ class Interpreter:
                     raise PlainlyCoreError("function call depth limit exceeded", expr.line)
                 previous = self.variables
                 self.variables = {}
+                self.active_frames.append(self.variables)
                 self.call_depth += 1
                 try:
                     for name, argument in zip(parameters, args):
@@ -623,6 +628,7 @@ class Interpreter:
                     return False
                 finally:
                     self.call_depth -= 1
+                    self.active_frames.pop()
                     self.variables = previous
             raise PlainlyCoreError("unknown function or wrong inputs for %r" % value, expr.line)
 
