@@ -16,6 +16,7 @@ MAX_LINE_LENGTH = 8192
 MAX_SOURCE_LINES = 100000
 MAX_TOKENS = 50000
 MAX_AST_DEPTH = 128
+MAX_FUNCTION_CALL_DEPTH = 64
 MAX_STEPS = 100000
 MAX_REPEAT = 100000
 MAX_COLLECTION_ITEMS = 10000
@@ -612,7 +613,7 @@ class Interpreter:
                         "function %r expects %d inputs but received %d" % (value, len(parameters), len(args)),
                         expr.line,
                     )
-                if self.call_depth >= 64:
+                if self.call_depth >= MAX_FUNCTION_CALL_DEPTH:
                     raise PlainlyCoreError("function call depth limit exceeded", expr.line)
                 previous = self.variables
                 self.variables = {}
