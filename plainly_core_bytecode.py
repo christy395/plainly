@@ -13,7 +13,7 @@ import struct
 import plainly_core as core
 
 MAGIC = b"PLNYCORE"
-VERSION = 2
+VERSION = 3
 MAX_BLOB = 16 * 1024 * 1024
 MAX_INSTRUCTIONS = 500000
 MAX_STACK = 100000
@@ -25,6 +25,7 @@ OPS = {
     "JUMP": 11, "JUMP_FALSE": 12, "JUMP_TRUE": 13,
     "REPEAT_START": 14, "REPEAT_NEXT": 15, "HALT": 16,
     "CALL_USER": 20, "RETURN": 21, "DECLARE_TYPED": 22,
+    "TRY_BEGIN": 23, "END_TRY": 24,
 }
 _ALLOWED_BINARY = {"+", "-", "*", "/", "//", "%", "**", "==", "!=", "<", "<=", ">", ">="}
 _ALLOWED_CALLS = {"length", "at", "sqrt", "absolute", "largest", "smallest", "contains", "starts_with", "ends_with", "uppercase", "lowercase", "trim", "split", "join", "round", "floor", "ceil"}
@@ -57,7 +58,7 @@ class Compiler:
         if type(target) is not int or target < 0:
             raise CoreBytecodeError("invalid compiler jump target")
         instruction = self.code[index]
-        if instruction[0] not in ("JUMP", "JUMP_FALSE", "JUMP_TRUE", "REPEAT_START", "REPEAT_NEXT"):
+        if instruction[0] not in ("JUMP", "JUMP_FALSE", "JUMP_TRUE", "REPEAT_START", "REPEAT_NEXT", "TRY_BEGIN"):
             raise CoreBytecodeError("compiler patch target is not a jump instruction")
         # Jump instructions store their target at operand 1 and source line
         # metadata at operand 2. Never overwrite the source-line field.
@@ -154,6 +155,14 @@ class Compiler:
             elif kind == "return":
                 self.expression(statement.expression)
                 self.emit("RETURN", line)
+            elif kind == "try":
+                begin = self.emit("TRY_BEGIN", -1, statement.value, line)
+                self.block(statement.body)
+                self.emit("END_TRY", line)
+                finish = self.emit("JUMP", -1, line)
+                self.patch(begin, len(self.code))
+                self.block(statement.alternate)
+                self.patch(finish, len(self.code))
             elif kind in ("define", "import"):
                 continue
             else:
@@ -180,6 +189,8 @@ class Compiler:
             self.emit("RETURN", statement.line)
             self.functions[name] = {
                 "parameters": list(statement.expression),
+                "parameter_types": list(statement.parameter_types),
+                "return_type": statement.return_type,
                 "code": self.code,
             }
         self.code = main_code
@@ -192,7 +203,7 @@ def _validate_program(program):
     if not isinstance(program, dict):
         raise CoreBytecodeError("invalid Plainly core bytecode program")
     version = program.get("format")
-    if type(version) is not int or version not in (1, VERSION):
+    if type(version) is not int or version not in (1, 2, VERSION):
         raise CoreBytecodeError("unsupported Plainly core bytecode version")
     expected_keys = {"format", "code"} if version == 1 else {"format", "code", "functions"}
     if set(program) != expected_keys:
@@ -206,7 +217,9 @@ def _validate_program(program):
                 or name.lower() in core._RESERVED_NAME_WORDS
                 or name in core._BUILTIN_FUNCTIONS):
             raise CoreBytecodeError("invalid function name in bytecode")
-        if not isinstance(function, dict) or set(function) != {"parameters", "code"}:
+        expected_function_keys = ({"parameters", "code"} if version == 2 else
+                                  {"parameters", "parameter_types", "return_type", "code"})
+        if not isinstance(function, dict) or set(function) != expected_function_keys:
             raise CoreBytecodeError("invalid function entry in bytecode")
         params = function["parameters"]
         if (not isinstance(params, list) or len(params) > 16
@@ -214,6 +227,12 @@ def _validate_program(program):
                        or p.lower() in core._RESERVED_NAME_WORDS for p in params)
                 or len(set(params)) != len(params)):
             raise CoreBytecodeError("invalid function parameters in bytecode")
+        if version == 3:
+            parameter_types = function["parameter_types"]
+            if (not isinstance(parameter_types, list) or len(parameter_types) != len(params)
+                    or any(item is not None and item not in core._TYPE_NAMES for item in parameter_types)
+                    or function["return_type"] is not None and function["return_type"] not in core._TYPE_NAMES):
+                raise CoreBytecodeError("invalid function type signature in bytecode")
 
     def validate_code(code, is_function):
         if not isinstance(code, list) or not 1 <= len(code) <= MAX_INSTRUCTIONS:
@@ -229,6 +248,7 @@ def _validate_program(program):
                 "CALL": 4, "CALL_USER": 4, "RETURN": 2, "BUILD_LIST": 3,
                 "JUMP": 3, "JUMP_FALSE": 3, "JUMP_TRUE": 3,
                 "REPEAT_START": 3, "REPEAT_NEXT": 3, "HALT": 1,
+                "TRY_BEGIN": 4, "END_TRY": 2,
             }[op]
             if len(item) != expected:
                 raise CoreBytecodeError("invalid operands for instruction %d" % index)
@@ -236,6 +256,10 @@ def _validate_program(program):
                 raise CoreBytecodeError("version-1 bytecode cannot contain function instructions")
             if op in ("LOAD", "DECLARE", "DECLARE_TYPED", "STORE") and not core.is_valid_name(item[1]):
                 raise CoreBytecodeError("invalid variable name in bytecode")
+            if op == "TRY_BEGIN" and (version != 3 or not core.is_valid_name(item[2])):
+                raise CoreBytecodeError("invalid try/catch instruction")
+            if op == "END_TRY" and version != 3:
+                raise CoreBytecodeError("invalid try/catch instruction")
             if op == "DECLARE_TYPED" and item[2] not in core._TYPE_NAMES:
                 raise CoreBytecodeError("invalid declared type in bytecode")
             if op == "CONST":
@@ -272,7 +296,7 @@ def _validate_program(program):
                 raise CoreBytecodeError("HALT is not valid in a function")
             if op == "BUILD_LIST" and (type(item[1]) is not int or not 0 <= item[1] <= core.MAX_COLLECTION_ITEMS):
                 raise CoreBytecodeError("invalid list size")
-            if op in ("JUMP", "JUMP_FALSE", "JUMP_TRUE", "REPEAT_START", "REPEAT_NEXT"):
+            if op in ("JUMP", "JUMP_FALSE", "JUMP_TRUE", "REPEAT_START", "REPEAT_NEXT", "TRY_BEGIN"):
                 target = item[1]
                 if type(target) is not int or not 0 <= target < len(code):
                     raise CoreBytecodeError("bytecode jump is outside the program")
@@ -367,7 +391,7 @@ class VirtualMachine:
     def tick(self, line):
         self.budget -= 1
         if self.budget < 0:
-            raise core.PlainlyCoreError("execution step limit exceeded", line)
+            raise core.PlainlyCoreError("execution step limit exceeded", line, catchable=False)
 
     def pop(self, line):
         if not self.stack:
@@ -480,154 +504,179 @@ class VirtualMachine:
 
     def _execute(self, code, depth=0, in_function=False):
         pc = 0
+        handlers = []
         while pc < len(code):
             item = code[pc]
             op = item[0]
             line = item[-1] if op != "HALT" else 0
             self.tick(line)
             pc += 1
-            if op == "HALT":
-                if in_function or self.stack or self.repeats:
-                    raise CoreBytecodeError("bytecode halted with an unbalanced runtime stack")
-                return False, None
-            if op == "CONST":
-                self.push(item[1], line)
-            elif op == "LOAD":
-                if item[1] not in self.variables:
-                    raise core.PlainlyCoreError("unknown name %r" % item[1], line)
-                self.push(self.variables[item[1]], line)
-            elif op in ("DECLARE", "DECLARE_TYPED", "STORE"):
-                value = self.pop(line)
-                name = item[1]
-                exists = name in self.variables
-                if op == "DECLARE" and exists:
-                    raise core.PlainlyCoreError("name %r has already been declared" % name, line)
-                if op == "STORE" and not exists:
-                    raise core.PlainlyCoreError("cannot set unknown name %r" % name, line)
-                if op == "DECLARE_TYPED":
-                    core._check_value_type(value, item[2], line)
-                    self.type_frames[-1][name] = item[2]
-                elif op == "STORE":
-                    expected_type = self.type_frames[-1].get(name)
-                    if expected_type:
-                        core._check_value_type(value, expected_type, line)
-                self._store_value(name, value, line, op in ("DECLARE", "DECLARE_TYPED"))
-            elif op == "SAY":
-                value = core._show(self.pop(line))
-                size = len(value.encode("utf-8")) + 1
-                if size > core.MAX_OUTPUT_BYTES - self.output_bytes:
-                    raise core.PlainlyCoreError("program output exceeded the 1 MiB limit", line)
-                self.output_bytes += size
-                self.output.append(value)
-            elif op == "POP":
-                self.pop(line)
-            elif op == "DUP":
-                if not self.stack:
-                    raise CoreBytecodeError("bytecode stack underflow")
-                self.push(self.stack[-1], line)
-            elif op == "BOOL_CHECK":
-                value = self.pop(line)
-                if not isinstance(value, bool):
-                    raise core.PlainlyCoreError("condition needs a yes/no value", line)
-                self.push(value, line)
-            elif op == "UNARY":
-                value = self.pop(line)
-                if item[1] == "not":
+            try:
+                if op == "HALT":
+                    if in_function or self.stack or self.repeats:
+                        raise CoreBytecodeError("bytecode halted with an unbalanced runtime stack")
+                    return False, None
+                if op == "CONST":
+                    self.push(item[1], line)
+                elif op == "LOAD":
+                    if item[1] not in self.variables:
+                        raise core.PlainlyCoreError("unknown name %r" % item[1], line)
+                    self.push(self.variables[item[1]], line)
+                elif op in ("DECLARE", "DECLARE_TYPED", "STORE"):
+                    value = self.pop(line)
+                    name = item[1]
+                    exists = name in self.variables
+                    if op == "DECLARE" and exists:
+                        raise core.PlainlyCoreError("name %r has already been declared" % name, line)
+                    if op == "STORE" and not exists:
+                        raise core.PlainlyCoreError("cannot set unknown name %r" % name, line)
+                    if op == "DECLARE_TYPED":
+                        core._check_value_type(value, item[2], line)
+                        self.type_frames[-1][name] = item[2]
+                    elif op == "STORE":
+                        expected_type = self.type_frames[-1].get(name)
+                        if expected_type:
+                            core._check_value_type(value, expected_type, line)
+                    self._store_value(name, value, line, op in ("DECLARE", "DECLARE_TYPED"))
+                elif op == "SAY":
+                    value = core._show(self.pop(line))
+                    size = len(value.encode("utf-8")) + 1
+                    if size > core.MAX_OUTPUT_BYTES - self.output_bytes:
+                        raise core.PlainlyCoreError("program output exceeded the 1 MiB limit", line)
+                    self.output_bytes += size
+                    self.output.append(value)
+                elif op == "POP":
+                    self.pop(line)
+                elif op == "DUP":
+                    if not self.stack:
+                        raise CoreBytecodeError("bytecode stack underflow")
+                    self.push(self.stack[-1], line)
+                elif op == "BOOL_CHECK":
+                    value = self.pop(line)
                     if not isinstance(value, bool):
-                        raise core.PlainlyCoreError("'not' needs a yes/no value", line)
-                    self.push(not value, line)
-                else:
-                    number = core.Interpreter().checked_number(value, line)
-                    self.push(core.Interpreter().checked_number(-number, line), line)
-            elif op == "BINARY":
-                right, left = self.pop(line), self.pop(line)
-                self.push(self.binary(item[1], left, right, line), line)
-            elif op in ("CALL", "CALL_USER"):
-                count = item[2]
-                if count > len(self.stack):
-                    raise CoreBytecodeError("bytecode stack underflow")
-                args = self.stack[-count:] if count else []
-                if count:
-                    del self.stack[-count:]
-                if op == "CALL":
-                    self.push(self.builtin(item[1], args, line), line)
-                else:
-                    function = self.functions.get(item[1])
-                    if function is None:
-                        raise core.PlainlyCoreError("unknown function %r" % item[1], line)
-                    parameters = function["parameters"]
-                    if len(args) != len(parameters):
-                        raise core.PlainlyCoreError(
-                            "function %r expects %d inputs but received %d" %
-                            (item[1], len(parameters), len(args)), line)
-                    if self.call_depth >= core.MAX_FUNCTION_CALL_DEPTH:
-                        raise core.PlainlyCoreError("function call depth limit exceeded", line)
-                    previous_variables, previous_stack, previous_repeats = self.variables, self.stack, self.repeats
-                    frame = {}
-                    self.variables = frame
-                    self.active_frames.append(frame)
-                    self.type_frames.append({})
-                    self.stack = []
-                    self.repeats = []
-                    self.call_depth += 1
-                    try:
-                        for name, argument in zip(parameters, args):
-                            self._store_value(name, argument, line, True)
-                        did_return, result = self._execute(function["code"], depth + 1, True)
-                        if not did_return:
-                            result = False
-                    finally:
-                        self.call_depth -= 1
-                        self.active_frames.pop()
-                        self.type_frames.pop()
-                        self.variables, self.stack, self.repeats = previous_variables, previous_stack, previous_repeats
-                    self.push(result, line)
-            elif op == "BUILD_LIST":
-                count = item[1]
-                if count > len(self.stack):
-                    raise CoreBytecodeError("bytecode stack underflow")
-                values = self.stack[-count:] if count else []
-                if count:
-                    del self.stack[-count:]
-                self.push(list(values), line)
-            elif op == "JUMP":
-                pc = item[1]
-            elif op == "JUMP_FALSE":
-                condition = self.pop(line)
-                if not isinstance(condition, bool):
-                    raise core.PlainlyCoreError("condition needs a yes/no value", line)
-                if not condition:
+                        raise core.PlainlyCoreError("condition needs a yes/no value", line)
+                    self.push(value, line)
+                elif op == "UNARY":
+                    value = self.pop(line)
+                    if item[1] == "not":
+                        if not isinstance(value, bool):
+                            raise core.PlainlyCoreError("'not' needs a yes/no value", line)
+                        self.push(not value, line)
+                    else:
+                        number = core.Interpreter().checked_number(value, line)
+                        self.push(core.Interpreter().checked_number(-number, line), line)
+                elif op == "BINARY":
+                    right, left = self.pop(line), self.pop(line)
+                    self.push(self.binary(item[1], left, right, line), line)
+                elif op in ("CALL", "CALL_USER"):
+                    count = item[2]
+                    if count > len(self.stack):
+                        raise CoreBytecodeError("bytecode stack underflow")
+                    args = self.stack[-count:] if count else []
+                    if count:
+                        del self.stack[-count:]
+                    if op == "CALL":
+                        self.push(self.builtin(item[1], args, line), line)
+                    else:
+                        function = self.functions.get(item[1])
+                        if function is None:
+                            raise core.PlainlyCoreError("unknown function %r" % item[1], line)
+                        parameters = function["parameters"]
+                        parameter_types = function.get("parameter_types", [None] * len(parameters))
+                        return_type = function.get("return_type")
+                        if len(args) != len(parameters):
+                            raise core.PlainlyCoreError(
+                                "function %r expects %d inputs but received %d" %
+                                (item[1], len(parameters), len(args)), line)
+                        if self.call_depth >= core.MAX_FUNCTION_CALL_DEPTH:
+                            raise core.PlainlyCoreError("function call depth limit exceeded", line)
+                        previous_variables, previous_stack, previous_repeats = self.variables, self.stack, self.repeats
+                        frame = {}
+                        self.variables = frame
+                        self.active_frames.append(frame)
+                        self.type_frames.append({})
+                        self.stack = []
+                        self.repeats = []
+                        self.call_depth += 1
+                        try:
+                            for name, argument, expected in zip(parameters, args, parameter_types):
+                                if expected:
+                                    core._check_value_type(argument, expected, line)
+                                self._store_value(name, argument, line, True)
+                            did_return, result = self._execute(function["code"], depth + 1, True)
+                            if not did_return:
+                                result = False
+                            if return_type:
+                                core._check_value_type(result, return_type, line)
+                        finally:
+                            self.call_depth -= 1
+                            self.active_frames.pop()
+                            self.type_frames.pop()
+                            self.variables, self.stack, self.repeats = previous_variables, previous_stack, previous_repeats
+                        self.push(result, line)
+                elif op == "BUILD_LIST":
+                    count = item[1]
+                    if count > len(self.stack):
+                        raise CoreBytecodeError("bytecode stack underflow")
+                    values = self.stack[-count:] if count else []
+                    if count:
+                        del self.stack[-count:]
+                    self.push(list(values), line)
+                elif op == "JUMP":
                     pc = item[1]
-            elif op == "JUMP_TRUE":
-                condition = self.pop(line)
-                if not isinstance(condition, bool):
-                    raise core.PlainlyCoreError("condition needs a yes/no value", line)
-                if condition:
-                    pc = item[1]
-            elif op == "REPEAT_START":
-                count = self.pop(line)
-                if not core._is_number(count) or int(count) != count or count < 0 or count > core.MAX_REPEAT:
-                    raise core.PlainlyCoreError("repeat needs a whole number from 0 to %d" % core.MAX_REPEAT, line)
-                if count == 0:
-                    pc = item[1]
-                else:
-                    self.repeats.append([int(count), pc])
-            elif op == "REPEAT_NEXT":
-                if not self.repeats:
-                    raise CoreBytecodeError("repeat stack underflow")
-                frame = self.repeats[-1]
-                frame[0] -= 1
-                if frame[0] > 0:
-                    pc = item[1]
-                else:
-                    self.repeats.pop()
-            elif op == "RETURN":
-                if not in_function:
-                    raise CoreBytecodeError("RETURN outside a function")
-                result = self.pop(line)
-                if self.stack:
-                    raise CoreBytecodeError("function returned with an unbalanced runtime stack")
-                return True, result
+                elif op == "JUMP_FALSE":
+                    condition = self.pop(line)
+                    if not isinstance(condition, bool):
+                        raise core.PlainlyCoreError("condition needs a yes/no value", line)
+                    if not condition:
+                        pc = item[1]
+                elif op == "JUMP_TRUE":
+                    condition = self.pop(line)
+                    if not isinstance(condition, bool):
+                        raise core.PlainlyCoreError("condition needs a yes/no value", line)
+                    if condition:
+                        pc = item[1]
+                elif op == "REPEAT_START":
+                    count = self.pop(line)
+                    if not core._is_number(count) or int(count) != count or count < 0 or count > core.MAX_REPEAT:
+                        raise core.PlainlyCoreError("repeat needs a whole number from 0 to %d" % core.MAX_REPEAT, line)
+                    if count == 0:
+                        pc = item[1]
+                    else:
+                        self.repeats.append([int(count), pc])
+                elif op == "REPEAT_NEXT":
+                    if not self.repeats:
+                        raise CoreBytecodeError("repeat stack underflow")
+                    frame = self.repeats[-1]
+                    frame[0] -= 1
+                    if frame[0] > 0:
+                        pc = item[1]
+                    else:
+                        self.repeats.pop()
+                elif op == "RETURN":
+                    if not in_function:
+                        raise CoreBytecodeError("RETURN outside a function")
+                    result = self.pop(line)
+                    if self.stack:
+                        raise CoreBytecodeError("function returned with an unbalanced runtime stack")
+                    return True, result
+                elif op == "TRY_BEGIN":
+                    handlers.append((item[1], item[2], len(self.stack)))
+                elif op == "END_TRY":
+                    if not handlers:
+                        raise CoreBytecodeError("try/catch handler stack underflow")
+                    handlers.pop()
+
+            except core.PlainlyCoreError as error:
+                if not error.catchable or not handlers:
+                    raise
+                target, error_name, stack_depth = handlers.pop()
+                del self.stack[stack_depth:]
+                if error_name in self.variables:
+                    raise core.PlainlyCoreError("catch variable %r is already declared" % error_name,
+                                                line) from None
+                self._store_value(error_name, str(error), line, True)
+                pc = target
         if in_function:
             return False, False
         raise CoreBytecodeError("bytecode ended without HALT")

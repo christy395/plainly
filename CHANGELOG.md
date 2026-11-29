@@ -1,5 +1,12 @@
 # Changelog
 
+## Core 0.5 (independent core)
+
+- Add typed function parameters and declared return types, with static checks for known return mismatches and runtime checks for dynamic arguments and results.
+- Add structured try/catch statements to the AST interpreter and bytecode VM; execution-budget failures remain non-catchable.
+- Bump the independent bytecode format to version 3 while retaining loaders for format 1 and 2 artifacts.
+
+
 ## Core 0.4 (independent core)
 
 - Add optional variable type annotations (`number`, `text`, `boolean`, `list`, and `any`) to the independent core.

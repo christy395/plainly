@@ -10,7 +10,7 @@ import math
 import re
 from dataclasses import dataclass
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 MAX_SOURCE_BYTES = 1024 * 1024
 MAX_LINE_LENGTH = 8192
 MAX_SOURCE_LINES = 100000
@@ -38,10 +38,11 @@ _TOKEN = re.compile(
 
 class PlainlyCoreError(Exception):
     """A source, parsing, or execution error with an optional source line."""
-    def __init__(self, message, line=None):
+    def __init__(self, message, line=None, catchable=True):
         super().__init__(message)
         self.message = message
         self.line = line
+        self.catchable = bool(catchable)
 
     def __str__(self):
         return ("line %d: " % self.line if self.line else "") + self.message
@@ -71,6 +72,8 @@ class Statement:
     alternate: tuple
     line: int
     type_hint: object = None
+    parameter_types: tuple = ()
+    return_type: object = None
 
 
 @dataclass(frozen=True)
@@ -86,6 +89,7 @@ _RESERVED_NAME_WORDS = frozenset({
     "be", "to", "then", "do", "otherwise", "end",
     "let", "set", "say", "show", "display", "print", "as",
     "if", "while", "repeat", "note", "define", "return", "import",
+    "try", "catch", "returns",
 })
 
 _BUILTIN_FUNCTIONS = frozenset({
@@ -451,6 +455,26 @@ class Parser:
                     raise PlainlyCoreError("repeat block needs 'end repeat'", line)
                 self.pos += 1
                 result.append(Statement("repeat", None, count, tuple(body), (), line))
+            elif first == "try":
+                if len(tokens) != 2 or words[1] != "do":
+                    raise PlainlyCoreError("use: try do", line)
+                body = self.block(("catch",), depth + 1, in_function)
+                catch_tokens = self.peek()
+                if not catch_tokens:
+                    raise PlainlyCoreError("try block needs 'catch name do' and 'end try'", line)
+                catch_words = self.line_text(catch_tokens)
+                if (len(catch_tokens) != 3 or catch_words[0] != "catch"
+                        or catch_tokens[1].kind != "identifier" or catch_words[2] != "do"):
+                    raise PlainlyCoreError("use: catch error_name do", catch_tokens[0].line)
+                error_name = catch_tokens[1].value
+                if not is_valid_name(error_name):
+                    raise PlainlyCoreError("catch variable must be a valid simple name", catch_tokens[0].line)
+                self.pos += 1
+                handler = self.block(depth=depth + 1, in_function=in_function)
+                if not self.peek() or self.line_text(self.peek()) != ["end", "try"]:
+                    raise PlainlyCoreError("try block needs 'end try'", line)
+                self.pos += 1
+                result.append(Statement("try", error_name, None, tuple(body), tuple(handler), line))
             elif first == "import":
                 if depth != 0 or in_function:
                     raise PlainlyCoreError("imports must be at the top level", line)
@@ -468,36 +492,65 @@ class Parser:
                 if depth != 0 or in_function:
                     raise PlainlyCoreError("function definitions must be at the top level", line)
                 if len(tokens) < 5 or tokens[1].kind != "identifier" or tokens[2].value != "(":
-                    raise PlainlyCoreError("use: define name(parameter, parameter) do", line)
+                    raise PlainlyCoreError("use: define name(parameter as type) returns type do", line)
                 name = words[1]
                 if not _NAME_WORD.fullmatch(name) or name in _RESERVED_NAME_WORDS or name in _BUILTIN_FUNCTIONS:
                     raise PlainlyCoreError("invalid function name", line)
-                if words[-1] != "do" or tokens[-2].value != ")":
-                    raise PlainlyCoreError("function definition must end with ') do'", line)
+                if words[-1] != "do":
+                    raise PlainlyCoreError("function definition must end with 'do'", line)
+                close_index = next((i for i in range(3, len(tokens) - 1) if tokens[i].value == ")"), None)
+                if close_index is None:
+                    raise PlainlyCoreError("function definition needs a closing ')'", line)
+                signature_tail = tokens[close_index + 1:-1]
+                return_type = None
+                if signature_tail:
+                    if (len(signature_tail) != 2 or signature_tail[0].value.lower() != "returns"
+                            or signature_tail[1].kind != "identifier"):
+                        raise PlainlyCoreError("use 'returns type' after the parameter list", line)
+                    return_type = signature_tail[1].value.lower()
+                    if return_type == "yesno":
+                        return_type = "boolean"
+                    if return_type not in ("number", "text", "boolean", "list", "any"):
+                        raise PlainlyCoreError("unknown function return type", line)
+                segments = []
+                current = []
+                for item in tokens[3:close_index]:
+                    if item.value == ",":
+                        if not current:
+                            raise PlainlyCoreError("empty function parameter", line)
+                        segments.append(current)
+                        current = []
+                    else:
+                        current.append(item)
+                if current:
+                    segments.append(current)
+                elif segments:
+                    raise PlainlyCoreError("function parameter list cannot end with a comma", line)
                 params = []
-                param_tokens = tokens[3:-2]
-                if param_tokens:
-                    expect_name = True
-                    for item in param_tokens:
-                        if expect_name:
-                            if item.kind != "identifier" or item.value.lower() in _RESERVED_NAME_WORDS:
-                                raise PlainlyCoreError("function parameters must be simple names", line)
-                            param = item.value
-                            if param in params:
-                                raise PlainlyCoreError("duplicate function parameter", line)
-                            params.append(param)
-                        elif item.value != ",":
-                            raise PlainlyCoreError("separate function parameters with commas", line)
-                        expect_name = not expect_name
-                    if expect_name:
-                        raise PlainlyCoreError("function parameter list cannot end with a comma", line)
+                parameter_types = []
+                for segment in segments:
+                    if (len(segment) not in (1, 3) or segment[0].kind != "identifier"
+                            or (len(segment) == 3 and
+                                (segment[1].value.lower() != "as" or segment[2].kind != "identifier"))):
+                        raise PlainlyCoreError("use parameter or parameter as type in the function signature", line)
+                    param = segment[0].value
+                    if param.lower() in _RESERVED_NAME_WORDS or param in params:
+                        raise PlainlyCoreError("invalid or duplicate function parameter", line)
+                    hint = segment[2].value.lower() if len(segment) == 3 else None
+                    if hint == "yesno":
+                        hint = "boolean"
+                    if hint is not None and hint not in ("number", "text", "boolean", "list", "any"):
+                        raise PlainlyCoreError("unknown function parameter type", line)
+                    params.append(param)
+                    parameter_types.append(hint)
                 if len(params) > 16:
                     raise PlainlyCoreError("a function may have at most 16 parameters", line)
                 body = self.block(depth=depth + 1, in_function=True)
                 if not self.peek() or self.line_text(self.peek()) != ["end", "define"]:
                     raise PlainlyCoreError("function definition needs 'end define'", line)
                 self.pos += 1
-                result.append(Statement("define", name, tuple(params), tuple(body), (), line))
+                result.append(Statement("define", name, tuple(params), tuple(body), (), line,
+                                        None, tuple(parameter_types), return_type))
             elif first == "return":
                 if not in_function:
                     raise PlainlyCoreError("'return' can only be used inside a function", line)
@@ -625,7 +678,7 @@ class Interpreter:
     def tick(self, line):
         self.steps -= 1
         if self.steps < 0:
-            raise PlainlyCoreError("execution step limit exceeded", line)
+            raise PlainlyCoreError("execution step limit exceeded", line, catchable=False)
 
     def checked_number(self, value, line):
         if not _is_number(value):
@@ -741,7 +794,7 @@ class Interpreter:
                 return self.checked_number(result, expr.line)
             function = self.functions.get(value)
             if function is not None:
-                parameters, body = function
+                parameters, parameter_types, return_type, body = function
                 if len(args) != len(parameters):
                     raise PlainlyCoreError(
                         "function %r expects %d inputs but received %d" % (value, len(parameters), len(args)),
@@ -755,12 +808,18 @@ class Interpreter:
                 self.type_frames.append({})
                 self.call_depth += 1
                 try:
-                    for name, argument in zip(parameters, args):
+                    for name, argument, expected in zip(parameters, args, parameter_types):
+                        if expected:
+                            _check_value_type(argument, expected, expr.line)
                         self.store_value(name, argument, expr.line, True)
                     try:
                         self.execute_block(body)
                     except _ReturnSignal as signal:
+                        if return_type:
+                            _check_value_type(signal.value, return_type, expr.line)
                         return signal.value
+                    if return_type:
+                        _check_value_type(False, return_type, expr.line)
                     return False
                 finally:
                     self.call_depth -= 1
@@ -834,7 +893,9 @@ class Interpreter:
             if statement.kind == "define":
                 if statement.value in self.functions:
                     raise PlainlyCoreError("function %r is already defined" % statement.value, statement.line)
-                self.functions[statement.value] = (statement.expression, statement.body)
+                self.functions[statement.value] = (
+                    statement.expression, statement.parameter_types, statement.return_type, statement.body
+                )
         for statement in statements:
             self.tick(statement.line)
             kind = statement.kind
@@ -860,6 +921,25 @@ class Interpreter:
                 if expected_type:
                     _check_value_type(value, expected_type, statement.line)
                 self.store_value(statement.value, value, statement.line, False)
+            elif kind == "try":
+                try:
+                    self.execute_block(statement.body)
+                except PlainlyCoreError as error:
+                    if not error.catchable:
+                        raise
+                    error_name = statement.value
+                    if error_name in self.variables:
+                        raise PlainlyCoreError("catch variable %r is already declared" % error_name,
+                                               statement.line) from None
+                    message = str(error)
+                    if len(message.encode("utf-8")) > MAX_TEXT_LENGTH:
+                        message = message.encode("utf-8")[:MAX_TEXT_LENGTH].decode("utf-8", "ignore")
+                    self.store_value(error_name, message, statement.line, True)
+                    try:
+                        self.execute_block(statement.alternate)
+                    finally:
+                        self.variables.pop(error_name, None)
+                        self.type_frames[-1].pop(error_name, None)
             elif kind == "say":
                 value = _show(self.evaluate(statement.expression))
                 output_size = len(value.encode("utf-8")) + 1
@@ -943,13 +1023,22 @@ def _infer_expression_type(expr, environment):
 
 
 def check_types(program):
-    """Statically validate explicit variable annotations when types are knowable."""
-    def block(statements, environment):
+    """Statically validate explicit variable and function annotations when types are knowable."""
+    def block(statements, environment, return_type=None):
         env = dict(environment)
         for statement in statements:
             kind = statement.kind
             if kind == "define":
-                block(statement.body, {name: "any" for name in statement.expression})
+                parameters = {
+                    name: (statement.parameter_types[index] or "any")
+                    for index, name in enumerate(statement.expression)
+                }
+                block(statement.body, parameters, statement.return_type)
+            elif kind == "return":
+                actual = _infer_expression_type(statement.expression, env)
+                if return_type and return_type != "any" and actual != "any" and actual != return_type:
+                    raise PlainlyCoreError("function declares return type %s but returns %s" %
+                                           (return_type, actual), statement.line)
             elif kind == "let":
                 if statement.value in env:
                     raise PlainlyCoreError("name %r has already been declared" % statement.value, statement.line)
@@ -969,8 +1058,8 @@ def check_types(program):
                 condition = _infer_expression_type(statement.expression, env)
                 if condition not in ("boolean", "any"):
                     raise PlainlyCoreError("if condition must be yes/no, not %s" % condition, statement.line)
-                left = block(statement.body, env)
-                right = block(statement.alternate, env)
+                left = block(statement.body, env, return_type)
+                right = block(statement.alternate, env, return_type)
                 for name in set(left) & set(right):
                     if left[name] != right[name]:
                         env[name] = "any"
@@ -978,12 +1067,17 @@ def check_types(program):
                 condition = _infer_expression_type(statement.expression, env)
                 if condition not in ("boolean", "any"):
                     raise PlainlyCoreError("while condition must be yes/no, not %s" % condition, statement.line)
-                block(statement.body, env)
+                block(statement.body, env, return_type)
+            elif kind == "try":
+                block(statement.body, env, return_type)
+                catch_env = dict(env)
+                catch_env[statement.value] = "text"
+                block(statement.alternate, catch_env, return_type)
             elif kind == "repeat":
                 count = _infer_expression_type(statement.expression, env)
                 if count not in ("number", "any"):
                     raise PlainlyCoreError("repeat count must be a number", statement.line)
-                block(statement.body, env)
+                block(statement.body, env, return_type)
         return env
     block(program.statements, {})
     return program

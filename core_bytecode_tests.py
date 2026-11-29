@@ -265,5 +265,57 @@ say at(names, 3)
         self.assertEqual(bytecode.VirtualMachine().run(bytecode.loads(blob)), "42\n")
 
 
+    def test_typed_function_signatures_work_in_both_backends(self):
+        source = (
+            "define add(a as number, b as number) returns number do\n"
+            "return a plus b\nend define\nsay add(19, 23)\n"
+        )
+        self.assertBothBackends(source, "42\n")
+
+    def test_typed_function_argument_and_return_checks_match(self):
+        bad_argument = (
+            "define identity(value as number) returns number do\n"
+            "return value\nend define\nsay identity(\"ten\")\n"
+        )
+        bad_return = (
+            "define answer() returns number do\n"
+            "return \"ten\"\nend define\nsay answer()\n"
+        )
+        for source, message in ((bad_argument, "expected number but received text"),
+                                (bad_return, "declares return type number but returns text")):
+            with self.subTest(message=message):
+                with self.assertRaisesRegex(core.PlainlyCoreError, message):
+                    core.run_source(source)
+                with self.assertRaisesRegex(core.PlainlyCoreError, message):
+                    bytecode.run_source(source)
+
+    def test_try_catch_matches_interpreter_and_bytecode_vm(self):
+        source = (
+            "try do\nsay 8 divided by 0\n"
+            "catch issue do\nsay issue\nend try\n"
+            "say \"recovered\"\n"
+        )
+        expected = "line 2: division by zero\nrecovered\n"
+        self.assertBothBackends(source, expected)
+        artifact = bytecode.loads(bytecode.dumps(bytecode.compile_source(source)))
+        self.assertEqual(bytecode.VirtualMachine().run(artifact), expected)
+
+    def test_nested_try_catch(self):
+        source = (
+            "try do\ntry do\nsay 1 divided by 0\n"
+            "catch inner do\nsay \"inner\"\nend try\n"
+            "say 2 divided by 0\n"
+            "catch outer do\nsay \"outer\"\nend try\n"
+        )
+        self.assertBothBackends(source, "inner\nouter\n")
+
+    def test_bytecode_v2_with_user_functions_remains_loadable(self):
+        legacy = {
+            "format": 2,
+            "code": [["CONST", 42, 1], ["SAY", 1], ["HALT"]],
+            "functions": {},
+        }
+        self.assertEqual(bytecode.VirtualMachine().run(bytecode.loads(bytecode.dumps(legacy))), "42\n")
+
 if __name__ == "__main__":
     unittest.main()

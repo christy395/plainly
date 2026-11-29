@@ -96,7 +96,7 @@ plainly core-execute core_hello.core.pbc
 
 Read the exact grammar and current limits in [LANGUAGE_SPEC.md](LANGUAGE_SPEC.md). Review the independent core's trust boundaries in [CORE_THREAT_MODEL.md](CORE_THREAT_MODEL.md).
 
-**Important:** this is the beginning of the rebuild, not full feature parity. The older `run`, `check`, `build`, `native`, `compile`, and `execute` commands still use the 1.4 implementation. The independent core interpreter now supports user-defined functions with parameters, local variables, return values, forward references, and bounded recursion. The independent bytecode compiler/VM now supports user-defined functions and project-local source imports. Records, static type declarations, exception-handling blocks, a browser target, and a production web framework are still planned. Those remain planned stages, not shipped features.
+**Important:** this is the beginning of the rebuild, not full feature parity. The older `run`, `check`, `build`, `native`, `compile`, and `execute` commands still use the 1.4 implementation. The independent core interpreter now supports user-defined functions with parameters, local variables, return values, forward references, and bounded recursion. The independent bytecode compiler/VM now supports user-defined functions and project-local source imports. The independent core now supports optional static variable types, typed function parameters and return values, and structured try/catch for catchable runtime errors. Record/class declarations, field access, a browser target, and a production web framework remain planned stages, not shipped features.
 
 ## Installation
 
@@ -716,8 +716,9 @@ This release does not include Rust or Go compiler backends. The existing native 
 
 - [x] Add optional variable type annotations and static mismatch checks to the independent Core.
 - [x] Add starter text, list, and numeric helpers shared by the independent interpreter and bytecode VM.
-- [ ] Add record types, field access, and typed function parameters/returns.
-- [ ] Add structured error handling and a versioned, documented standard-library API.
+- [x] Add typed function parameters and return values with static diagnostics and runtime checks in both backends.
+- [x] Add structured try/catch handling for catchable runtime errors, with non-catchable execution-budget failures.
+- [ ] Add record types, field access, and a versioned, documented standard-library API.
 
 
 ### Available in 1.5.0
@@ -725,7 +726,7 @@ This release does not include Rust or Go compiler backends. The existing native 
 - [x] Independent Plainly tokenizer, parser, AST, and interpreter preview that does not generate or execute Python, JavaScript, or C.
 - [x] Dedicated core commands, documented grammar, execution limits, and regression tests for malformed source, Unicode, arithmetic errors, and runaway loops.
 - [x] Keep the 1.4 language implementation available as a compatibility path while the independent core grows to feature parity.
-- [x] Versioned binary .pbc format and a dedicated bytecode VM for the supported compute subset.
+- [x] Versioned binary .pbc format (format 3) and a dedicated bytecode VM for the supported compute subset.
 - [x] Safe `at(list, position)` builtin for one-based list access, implemented consistently in both independent execution backends.
 - [x] Provider-controlled host, port, and Host-header allowlist for the small website server.
 - [x] Basic Discord and Telegram text-message bot integrations.
@@ -759,7 +760,9 @@ This release does not include Rust or Go compiler backends. The existing native 
 - [x] Add user-defined functions with parameters, local scopes, return values, forward references, and bounded recursion to the independent core interpreter.
 - [x] Add matching user-defined function support to the independent bytecode compiler and VM, with backwards loading for existing Core bytecode v1 files.
 - [x] Add bounded, project-local source imports with cycle detection and project-root path checks.
-- [x] Add optional static variable types and a starter standard library to the independent core.\n- [ ] Complete flow-sensitive type checking, records/classes, typed function parameters/returns, structured error handling, packages, and a versioned standard-library API.
+- [x] Add optional static variable types and a starter standard library to the independent core.
+- [x] Add typed function parameters and return values, plus structured try/catch handling, to both independent execution backends.
+- [ ] Complete records/classes, field access, flow-sensitive type checking, packages, and a versioned standard-library API.
 - [ ] Create a browser compilation target using WebAssembly, with Plainly-owned browser APIs and no user-authored JavaScript requirement.
 - [ ] Build Plainly's full frontend system for page structure, styling, browser events, accessibility, and component composition. The browser editor now has beginner starters, searchable lessons, and insertable syntax examples.
 - [ ] Add a backend and web application framework with HTTP routing, database drivers, authentication primitives, and safe secret handling.

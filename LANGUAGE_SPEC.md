@@ -1,4 +1,4 @@
-# Plainly language specification — Core 0.4
+# Plainly language specification — Core 0.5
 
 This document specifies the independent Plainly core interpreter introduced in 1.5.0. It is a deliberately small foundation, not a claim that all planned Plainly features already exist.
 
@@ -131,6 +131,34 @@ say multiply(6, 7)
 
 Function declarations are registered before the main program executes. Function definitions must be at the top level; nested function definitions are rejected. `return` is only valid inside a function. The AST-to-bytecode compiler and VM support the same user-defined function syntax, including recursion and a shared execution budget.
 
+### Typed function parameters and return values (Core 0.5)
+
+Function parameters may declare their expected type, and a function may declare the type it returns:
+
+~~~plain
+define multiply(left as number, right as number) returns number do
+return left times right
+end define
+
+say multiply(6, 7)
+~~~
+
+Supported function signature types are `number`, `text`, `boolean`, `list`, and `any`. Existing untyped signatures remain valid. Known return mismatches are rejected by the checker; argument and dynamically determined return values are checked at runtime in both the AST interpreter and bytecode VM. A typed function that finishes without returning a compatible value reports a type error.
+
+### Structured error handling (Core 0.5)
+
+A `try` block can catch a catchable runtime error. The handler receives a temporary text variable containing the line-aware error message:
+
+~~~plain
+try do
+say 10 divided by 0
+catch problem do
+say problem
+end try
+~~~
+
+Syntax, parsing, and static-checking errors happen before execution and cannot be caught by a running program. Execution-budget errors are deliberately non-catchable so a program cannot hide resource exhaustion. The catch variable exists only while the handler runs.
+
 ### Project-local modules (Core 0.3)
 
 A source file may import another `.plain` file with a top-level relative import:
@@ -142,7 +170,7 @@ say double(21)
 
 The importer resolves paths relative to the importing file. Imports cannot escape the entry file's project directory; absolute paths, parent-directory segments, symlink-resolved escapes, cycles, excessive depth, excessive module count, and excessive combined source size are rejected. Imported statements are expanded into one program before execution or compilation. Each canonical module is expanded only once per project, even when imported from more than one file. This is a simple source-module system, not a package registry or dynamic runtime loader.
 
-Records/classes, nullable/maybe values, exception-handling blocks, asynchronous tasks, and a versioned public standard-library API are not implemented in the independent core yet. The current checker focuses on explicit variable annotations and is not a complete generic or flow-sensitive type system.
+Record/class declarations, field access, nullable/maybe values, asynchronous tasks, and a versioned public standard-library API are not implemented in the independent core yet. The current checker handles explicit variable and function signatures but is not a complete generic or flow-sensitive type system.
 
 ## Current core limits
 
@@ -175,7 +203,7 @@ plainly core-compile hello.plain
 plainly core-execute hello.core.pbc
 ~~~
 
-The `core-compile` command creates a checksummed, versioned `.core.pbc` bytecode file from the independent AST. `core-execute` validates and runs that bytecode in the independent stack VM. The existing run, check, build, c, native, compile, and execute commands are legacy execution paths for the larger 1.4 language. In particular, the legacy run path still uses the existing Python-based implementation. It has not yet been replaced because the independent core does not yet implement the complete legacy language. Do not mistake the new core preview for full feature parity.
+The `core-compile` command creates a checksummed, version-3 `.core.pbc` bytecode file from the independent AST. `core-execute` validates and runs that bytecode in the independent stack VM. The existing run, check, build, c, native, compile, and execute commands are legacy execution paths for the larger 1.4 language. In particular, the legacy run path still uses the existing Python-based implementation. It has not yet been replaced because the independent core does not yet implement the complete legacy language. Do not mistake the new core preview for full feature parity.
 
 ## Security boundary
 

@@ -370,5 +370,50 @@ class PlainlyCoreTests(unittest.TestCase):
                 core.check_file(entry)
 
 
+    def test_typed_function_parameters_and_return_type(self):
+        source = (
+            "define add(a as number, b as number) returns number do\n"
+            "return a plus b\nend define\nsay add(20, 22)\n"
+        )
+        self.assertEqual(core.run_source(source), "42\n")
+
+    def test_typed_function_rejects_wrong_argument_at_runtime(self):
+        source = (
+            "define identity(value as number) returns number do\n"
+            "return value\nend define\nsay identity(\"wrong\")\n"
+        )
+        with self.assertRaisesRegex(core.PlainlyCoreError, "expected number but received text"):
+            core.run_source(source)
+
+    def test_typed_function_rejects_wrong_return_statically(self):
+        source = (
+            "define answer() returns number do\n"
+            "return \"wrong\"\nend define\nsay answer()\n"
+        )
+        with self.assertRaisesRegex(core.PlainlyCoreError, "declares return type number but returns text"):
+            core.check_source(source)
+
+    def test_try_catch_handles_runtime_errors(self):
+        source = (
+            "try do\nsay 1 divided by 0\n"
+            "catch problem do\nsay problem\nend try\n"
+            "say \"continued\"\n"
+        )
+        self.assertEqual(core.run_source(source), "line 2: division by zero\ncontinued\n")
+
+    def test_try_catch_variable_is_scoped_to_handler(self):
+        source = (
+            "try do\nsay missing_value\n"
+            "catch problem do\nsay problem\nend try\n"
+            "say problem\n"
+        )
+        with self.assertRaisesRegex(core.PlainlyCoreError, "unknown name"):
+            core.run_source(source)
+
+    def test_execution_budget_errors_cannot_be_caught(self):
+        source = "try do\nwhile yes do\nsay \"running\"\nend while\ncatch problem do\nsay problem\nend try\n"
+        with self.assertRaisesRegex(core.PlainlyCoreError, "step limit"):
+            core.run_source(source, max_steps=30)
+
 if __name__ == "__main__":
     unittest.main()
