@@ -358,7 +358,11 @@ say at(names, 3)
 class CoreBytecodeRecordMilestoneTests(unittest.TestCase):
     def test_beginner_text_needs_no_quotes_in_both_backends(self):
         source = "say the words Hello Plainly\nlet greeting be the words Welcome little learner\nsay greeting\n"
-        self.assertBothBackends(source, "Hello Plainly\nWelcome little learner\n")
+        expected = "Hello Plainly\nWelcome little learner\n"
+        self.assertEqual(core.run_source(source), expected)
+        self.assertEqual(bytecode.run_source(source), expected)
+        artifact = bytecode.loads(bytecode.dumps(bytecode.compile_source(source)))
+        self.assertEqual(bytecode.VirtualMachine().run(artifact), expected)
 
     def test_records_match_ast_interpreter_and_bytecode(self):
         source = ('let player as record be record("name", "Ada", "score", 42)\n'
