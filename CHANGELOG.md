@@ -1,6 +1,6 @@
 # Changelog
 
-## Core 0.6 (independent core)
+## Core 0.7 (independent core)\n\n- Add dot property reads for records (for example `player.name`) in the AST interpreter and bytecode VM, including chained nested-record access and missing-field diagnostics.\n- Add regression coverage for matching interpreter and VM behavior.\n\n## Core 0.6 (independent core)
 
 - Add bounded mutable record values using record, field, and set_field built-ins in both interpreter and bytecode VM.
 - Add keys, values, has_field, and remove_field helpers for record inspection and updates.
