@@ -415,5 +415,27 @@ class PlainlyCoreTests(unittest.TestCase):
         with self.assertRaisesRegex(core.PlainlyCoreError, "step limit"):
             core.run_source(source, max_steps=30)
 
+
+
+class CoreRecordMilestoneTests(unittest.TestCase):
+    def test_record_create_read_and_mutate(self):
+        source = ('let player as record be record("name", "Ada", "score", 42)\n'
+                  'say field(player, "name")\n'
+                  'set_field(player, "score", field(player, "score") plus 1)\n'
+                  'say field(player, "score")\n')
+        self.assertEqual(core.run_source(source), "Ada\n43\n")
+
+    def test_nested_records_and_length(self):
+        source = ('let user be record("profile", record("name", "Ada"))\n'
+                  'say field(field(user, "profile"), "name")\n'
+                  'say length(user)\n')
+        self.assertEqual(core.run_source(source), "Ada\n1\n")
+
+    def test_record_duplicate_and_missing_fields_fail(self):
+        with self.assertRaisesRegex(core.PlainlyCoreError, "duplicate field"):
+            core.run_source('let item be record("id", 1, "id", 2)\n')
+        with self.assertRaisesRegex(core.PlainlyCoreError, "no field"):
+            core.run_source('let item be record("id", 1)\nsay field(item, "missing")\n')
+
 if __name__ == "__main__":
     unittest.main()
