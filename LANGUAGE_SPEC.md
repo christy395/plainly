@@ -147,7 +147,7 @@ say multiply(6, 7)
 
 Function declarations are registered before the main program executes. Function definitions must be at the top level; nested function definitions are rejected. `return` is only valid inside a function. The AST-to-bytecode compiler and VM support the same user-defined function syntax, including recursion and a shared execution budget.
 
-### Typed function parameters and return values (Core 0.5)
+### Typed function parameters and return values (Core 0.5–0.6)
 
 Function parameters may declare their expected type, and a function may declare the type it returns:
 
@@ -160,6 +160,23 @@ say multiply(6, 7)
 ~~~
 
 Supported function signature types are `number`, `text`, `boolean`, `list`, `record`, and `any`. Existing untyped signatures remain valid. Known return mismatches are rejected by the checker; argument and dynamically determined return values are checked at runtime in both the AST interpreter and bytecode VM. A typed function that finishes without returning a compatible value reports a type error.
+
+### Mutable records (Core 0.6)
+
+Records are mutable key/value collections. Keys are text, are case-sensitive, and must be unique when constructing a record. A record can contain nested records and lists, subject to the runtime value, text, and collection limits.
+
+~~~plain
+let player as record be record("name", "Ada", "score", 42)
+say field(player, "name")
+set_field(player, "score", field(player, "score") plus 1)
+say keys(player)
+say has_field(player, "score")
+say remove_field(player, "score")
+~~~
+
+The record helpers are `record(key, value, ...)`, `field(record, key)`, `set_field(record, key, value)`, `keys(record)`, `values(record)`, `has_field(record, key)`, and `remove_field(record, key)`. Records support `length(record)`. Constructors accept up to 32 key/value pairs; keys must be non-empty text within the key-length limit. Duplicate keys, missing fields, invalid key types, excessive field counts, and cyclic updates produce runtime errors. Record values and their nested contents count toward aggregate runtime limits. The AST interpreter and bytecode VM implement the same record operations.
+
+Records are not class instances: class declarations, methods, inheritance, and property-dot syntax are not implemented. The explicit built-ins are the supported Core 0.6 record interface.
 
 ### Structured error handling (Core 0.5)
 
@@ -186,7 +203,7 @@ say double(21)
 
 The importer resolves paths relative to the importing file. Imports cannot escape the entry file's project directory; absolute paths, parent-directory segments, symlink-resolved escapes, cycles, excessive depth, excessive module count, and excessive combined source size are rejected. Imported statements are expanded into one program before execution or compilation. Each canonical module is expanded only once per project, even when imported from more than one file. This is a simple source-module system, not a package registry or dynamic runtime loader.
 
-Class declarations, property-dot syntax, nullable/maybe values, asynchronous tasks, and a versioned public standard-library API are not implemented in the independent core yet. Records are currently created and accessed with the record, field, and set_field built-ins. The current checker handles explicit variable and function signatures but is not a complete generic or flow-sensitive type system.
+Class declarations, property-dot syntax, nullable/maybe values, asynchronous tasks, packages, and a versioned public standard-library API are not implemented in the independent core yet. Records are supported through the Core 0.6 built-ins documented above. The current checker handles explicit variable and function signatures but is not a complete generic or flow-sensitive type system.
 
 ## Current core limits
 
