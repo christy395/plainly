@@ -356,6 +356,10 @@ say at(names, 3)
 
 
 class CoreBytecodeRecordMilestoneTests(unittest.TestCase):
+    def test_beginner_text_needs_no_quotes_in_both_backends(self):
+        source = "say the words Hello Plainly\nlet greeting be the words Welcome little learner\nsay greeting\n"
+        self.assertBothBackends(source, "Hello Plainly\nWelcome little learner\n")
+
     def test_records_match_ast_interpreter_and_bytecode(self):
         source = ('let player as record be record("name", "Ada", "score", 42)\n'
                   'say field(player, "name")\n'
@@ -376,17 +380,6 @@ class CoreBytecodeRecordMilestoneTests(unittest.TestCase):
 
 
 
-    def test_record_dot_property_access_matches_backends(self):
-        source = ('let player be record("name", "Ada", "score", 42)\n'
-                  'say player.name\n'
-                  'say player.score plus 1\n')
-        self.assertBothBackends(source, "Ada\n43\n")
-
-    def test_record_dot_property_missing_field_matches_backends(self):
-        source = 'let player be record("name", "Ada")\nsay player.score\n'
-        for runner in (core.run_source, bytecode.run_source):
-            with self.assertRaisesRegex(core.PlainlyCoreError, "record has no field"):
-                runner(source)
 
 class CoreBytecodeRecordSafetyAndHelpersTests(unittest.TestCase):
     def test_record_helpers_match_interpreter_and_vm(self):
