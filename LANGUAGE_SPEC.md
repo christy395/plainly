@@ -204,7 +204,10 @@ Class declarations, property-dot syntax, nullable/maybe values, asynchronous tas
 | Declared variables | 10,000 |
 | Aggregate runtime values | 100,000 |
 | Numeric magnitude | 10^100 |
-| Function call depth | 64 |\n| Imported modules | 128 per project |\n| Module import depth | 16 |\n| Combined imported source | 8 MiB |
+| Function call depth | 64 |
+| Imported modules | 128 per project |
+| Module import depth | 16 |
+| Combined imported source | 8 MiB |
 
 The runtime also validates caller-supplied execution budgets and safely opens source files with descriptor-based checks, strict UTF-8 decoding, bounded reads, and no-follow behavior where the operating system supports it. Limits are defense-in-depth against accidental resource exhaustion. They do not turn the interpreter into a secure sandbox.
 
