@@ -709,7 +709,7 @@ This release does not include Rust or Go compiler backends. The existing native 
 - Bytecode v1 is a compute-only subset; it does not support files, memory, websites, or bots.
 - The provider process adapter has an in-memory registry and does not implement persistent job recovery, customer authentication, billing, or OS isolation. Its stop operation validates finite timeouts, and Discord Gateway sessions poll provider stop requests during receive waits.
 - The native compiler supports only a subset of the language and produces an executable with the privileges of the account running it.
-- The independent core interpreter is a preview and does not yet provide static type checking, records, modules, browser execution, or full feature parity with the legacy language. Its bytecode compiler/VM does not yet support user-defined functions. Its documented resource limits are not a sandbox.
+- The independent core is a preview and does not yet provide full feature parity with the legacy language, browser execution, or a production web framework. It supports explicit variable and function types, project-local source imports, mutable records, and user-defined functions in both the AST interpreter and bytecode VM. It does not yet provide class declarations, property-dot syntax, complete flow-sensitive type checking, or a versioned public standard-library API. Its documented resource limits are not an operating-system sandbox.
 - The browser editor and legacy Python runtime support different language subsets. The browser editor is the portable option on modern phones and tablets; the Python CLI is for Python-capable desktop environments, and native Android/iOS packaging remains planned.
 
 ## Roadmap
@@ -718,7 +718,8 @@ This release does not include Rust or Go compiler backends. The existing native 
 - [x] Add starter text, list, and numeric helpers shared by the independent interpreter and bytecode VM.
 - [x] Add typed function parameters and return values with static diagnostics and runtime checks in both backends.
 - [x] Add structured try/catch handling for catchable runtime errors, with non-catchable execution-budget failures.
-- [ ] Add record types, field access, and a versioned, documented standard-library API.
+- [x] Add bounded mutable record values, field access and updates, record helpers, and cross-backend regression tests.
+- [ ] Add class declarations, property-dot syntax, flow-sensitive type checking, and a versioned, documented standard-library API.
 
 
 ### Available in 1.5.0
