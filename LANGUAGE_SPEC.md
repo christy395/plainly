@@ -1,4 +1,4 @@
-# Plainly language specification — Core 0.6
+# Plainly language specification — Beginner-first core
 
 This document specifies the independent Plainly core interpreter introduced in 1.5.0. It is a deliberately small foundation, not a claim that all planned Plainly features already exist.
 
@@ -17,7 +17,7 @@ A source file uses UTF-8 and the .plain extension. Each statement occupies one l
 
 Names use ASCII letters, digits, and underscores, and must begin with a letter or underscore. Names are case-sensitive and may contain up to six words separated by single spaces. Reserved language words and operators cannot be part of a variable name. For example, `player score` is valid.
 
-## Statements
+## Beginner-friendly writing\n\nPlainly supports an easy text form that does not need quotation marks. Write `say the words Hello there` to display Hello there, or `let greeting be the words Welcome` to remember that text. The words after `the words` are treated as the text value until the end of that line. This is the first step toward a fully punctuation-free beginner syntax; older forms remain accepted while the language is rebuilt.\n\n~~~plain\nsay the words Hello there\nlet greeting be the words Welcome to Plainly\nsay greeting\n~~~\n\n## Statements
 
 Variables may declare an optional type: `let score as number be 10`. Supported types are `number`, `text`, `boolean` (yes/no), `list`, `record`, and `any`. The independent checker rejects mismatches it can determine before execution; values whose types are unknown until runtime are checked when assigned. Untyped declarations retain dynamic behavior.
 
@@ -81,7 +81,7 @@ say length(scores)
 say largest(scores)
 ~~~
 
-String literals use double quotes and JSON-compatible escapes. Unicode text is preserved.
+Quoted text remains supported for compatibility. New learners can use the words form above without quotation marks. Unicode text is preserved.
 
 Operators include:
 
@@ -161,7 +161,7 @@ say multiply(6, 7)
 
 Supported function signature types are `number`, `text`, `boolean`, `list`, `record`, and `any`. Existing untyped signatures remain valid. Known return mismatches are rejected by the checker; argument and dynamically determined return values are checked at runtime in both the AST interpreter and bytecode VM. A typed function that finishes without returning a compatible value reports a type error.
 
-### Mutable records and property access (Core 0.6)
+### Mutable records (Core 0.6)
 
 Records are mutable key/value collections. Keys are text, are case-sensitive, and must be unique when constructing a record. A record can contain nested records and lists, subject to the runtime value, text, and collection limits.
 
@@ -176,7 +176,7 @@ say remove_field(player, "score")
 
 The record helpers are `record(key, value, ...)`, `field(record, key)`, `set_field(record, key, value)`, `keys(record)`, `values(record)`, `has_field(record, key)`, and `remove_field(record, key)`. Records support `length(record)`. Constructors accept up to 32 key/value pairs; keys must be non-empty text within the key-length limit. Duplicate keys, missing fields, invalid key types, excessive field counts, and cyclic updates produce runtime errors. Record values and their nested contents count toward aggregate runtime limits. The AST interpreter and bytecode VM implement the same record operations.
 
-Records are not class instances: class declarations, methods, inheritance, and property-dot syntax are not implemented. The explicit built-ins are the supported Core 0.6 record interface.
+Records are not class instances. Class declarations, methods, inheritance, and punctuation-based property access are not part of the beginner-first syntax. The explicit built-ins are the supported record interface.
 
 ### Structured error handling (Core 0.5)
 
@@ -203,7 +203,7 @@ say double(21)
 
 The importer resolves paths relative to the importing file. Imports cannot escape the entry file's project directory; absolute paths, parent-directory segments, symlink-resolved escapes, cycles, excessive depth, excessive module count, and excessive combined source size are rejected. Imported statements are expanded into one program before execution or compilation. Each canonical module is expanded only once per project, even when imported from more than one file. This is a simple source-module system, not a package registry or dynamic runtime loader.
 
-Class declarations, property-dot syntax, nullable/maybe values, asynchronous tasks, packages, and a versioned public standard-library API are not implemented in the independent core yet. Records are supported through the Core 0.6 built-ins documented above. The current checker handles explicit variable and function signatures but is not a complete generic or flow-sensitive type system.
+Class declarations, nullable/maybe values, asynchronous tasks, packages, and a versioned public standard-library API are not implemented in the independent core yet. Records are supported through the Core 0.6 built-ins documented above. The current checker handles explicit variable and function signatures but is not a complete generic or flow-sensitive type system.
 
 ## Current core limits
 
