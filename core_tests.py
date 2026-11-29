@@ -439,6 +439,16 @@ class CoreRecordMilestoneTests(unittest.TestCase):
 
 
 
+    def test_record_dot_property_access(self):
+        source = ('let player be record("name", "Ada", "score", 42)\\n'
+                  'say player.name\\n'
+                  'say player.score plus 1\\n')
+        self.assertEqual(core.run_source(source), "Ada\\n43\\n")
+
+    def test_record_dot_property_access_rejects_missing_field(self):
+        with self.assertRaisesRegex(core.PlainlyCoreError, "record has no field"):
+            core.run_source('let player be record("name", "Ada")\\nsay player.score\\n')
+
 class CoreRecordSafetyAndHelpersTests(unittest.TestCase):
     def test_record_collection_helpers(self):
         source = ('let profile be record("name", "Ada", "score", 42)\n'
