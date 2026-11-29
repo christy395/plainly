@@ -28,7 +28,7 @@ OPS = {
     "TRY_BEGIN": 23, "END_TRY": 24, "CATCH_END": 25,
 }
 _ALLOWED_BINARY = {"+", "-", "*", "/", "//", "%", "**", "==", "!=", "<", "<=", ">", ">="}
-_ALLOWED_CALLS = {"length", "at", "sqrt", "absolute", "largest", "smallest", "contains", "starts_with", "ends_with", "uppercase", "lowercase", "trim", "split", "join", "round", "floor", "ceil", "record", "field", "set_field"}
+_ALLOWED_CALLS = {"length", "at", "sqrt", "absolute", "largest", "smallest", "contains", "starts_with", "ends_with", "uppercase", "lowercase", "trim", "split", "join", "round", "floor", "ceil", "record", "field", "set_field", "keys", "values", "has_field", "remove_field"}
 
 
 class CoreBytecodeError(Exception):
@@ -287,7 +287,8 @@ def _validate_program(program):
             if op == "BINARY" and (not isinstance(item[1], str) or item[1] not in _ALLOWED_BINARY):
                 raise CoreBytecodeError("invalid binary operator")
             if op == "CALL" and (not isinstance(item[1], str) or item[1] not in _ALLOWED_CALLS
-                                 or type(item[2]) is not int or not 0 <= item[2] <= 16):
+                                 or type(item[2]) is not int
+                                 or not 0 <= item[2] <= (64 if item[1] == "record" else 16)):
                 raise CoreBytecodeError("invalid builtin call")
             if op == "CALL_USER" and (version not in (2, VERSION) or not isinstance(item[1], str)
                                       or not core._NAME_WORD.fullmatch(item[1])
@@ -452,6 +453,14 @@ class VirtualMachine:
             return core._record_field(args[0], args[1], line)
         if name == "set_field" and len(args) == 3:
             return core._record_set_field(args[0], args[1], args[2], line)
+        if name == "keys" and len(args) == 1:
+            return core._record_keys(args[0], line)
+        if name == "values" and len(args) == 1:
+            return core._record_values(args[0], line)
+        if name == "has_field" and len(args) == 2:
+            return core._record_has_field(args[0], args[1], line)
+        if name == "remove_field" and len(args) == 2:
+            return core._record_remove_field(args[0], args[1], line)
         if name == "length" and len(args) == 1 and isinstance(args[0], (str, list, dict)):
             return len(args[0])
         if name == "at" and len(args) == 2 and isinstance(args[0], list):
