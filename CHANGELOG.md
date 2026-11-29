@@ -6,6 +6,7 @@
 - Add structured try/catch statements to the AST interpreter and bytecode VM; execution-budget failures remain non-catchable.
 - Bump the independent bytecode format to version 3 while retaining loaders for format 1 and 2 artifacts, including format-2 user-function calls.
 - Ensure catch variables are removed after handlers and VM repeat state is restored when an error is caught.
+- Fix the binary loader's accepted header versions so format-2 artifacts reach the backward-compatible validator.
 
 
 ## Core 0.4 (independent core)

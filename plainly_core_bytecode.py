@@ -355,7 +355,7 @@ def loads(blob):
     if blob[:8] != MAGIC:
         raise CoreBytecodeError("not a Plainly core bytecode file")
     version, size = struct.unpack_from(">HI", blob, 8)
-    if version not in (1, VERSION) or size > MAX_BLOB or len(blob) != 46 + size:
+    if version not in (1, 2, VERSION) or size > MAX_BLOB or len(blob) != 46 + size:
         raise CoreBytecodeError("invalid or unsupported bytecode header")
     digest = blob[14:46]
     payload = blob[46:]
