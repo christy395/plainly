@@ -439,6 +439,37 @@ class VirtualMachine:
             if not all(core._is_number(x) for x in args[0]):
                 raise core.PlainlyCoreError(name + " needs a list of numbers", line)
             return (max if name == "largest" else min)(args[0])
+
+        if name == "contains" and len(args) == 2:
+            if isinstance(args[0], str) and isinstance(args[1], str):
+                return args[1] in args[0]
+            if isinstance(args[0], list):
+                return any(type(item) is type(args[1]) and item == args[1] for item in args[0])
+        if name in ("starts_with", "ends_with") and len(args) == 2 and all(isinstance(x, str) for x in args):
+            return args[0].startswith(args[1]) if name == "starts_with" else args[0].endswith(args[1])
+        if name in ("uppercase", "lowercase", "trim") and len(args) == 1 and isinstance(args[0], str):
+            result = args[0].upper() if name == "uppercase" else args[0].lower() if name == "lowercase" else args[0].strip()
+            if len(result.encode("utf-8")) > core.MAX_TEXT_LENGTH:
+                raise core.PlainlyCoreError("text result is too large", line)
+            return result
+        if name == "split" and len(args) == 2 and all(isinstance(x, str) for x in args):
+            if not args[1]:
+                raise core.PlainlyCoreError("split separator cannot be empty", line)
+            parts = args[0].split(args[1], core.MAX_COLLECTION_ITEMS)
+            if len(parts) > core.MAX_COLLECTION_ITEMS:
+                raise core.PlainlyCoreError("split result contains too many items", line)
+            return parts
+        if name == "join" and len(args) == 2 and isinstance(args[0], list) and isinstance(args[1], str):
+            if not all(isinstance(item, str) for item in args[0]):
+                raise core.PlainlyCoreError("join needs a list of text values", line)
+            result = args[1].join(args[0])
+            if len(result.encode("utf-8")) > core.MAX_TEXT_LENGTH:
+                raise core.PlainlyCoreError("text result is too large", line)
+            return result
+        if name in ("round", "floor", "ceil") and len(args) == 1:
+            number = core.Interpreter().checked_number(args[0], line)
+            result = round(number) if name == "round" else math.floor(number) if name == "floor" else math.ceil(number)
+            return core.Interpreter().checked_number(result, line)
         raise core.PlainlyCoreError("unknown function or wrong inputs for %r" % name, line)
 
     def _store_value(self, name, value, line, is_new):

@@ -90,6 +90,8 @@ _RESERVED_NAME_WORDS = frozenset({
 
 _BUILTIN_FUNCTIONS = frozenset({
     "length", "at", "sqrt", "absolute", "largest", "smallest",
+    "contains", "starts_with", "ends_with", "uppercase", "lowercase", "trim",
+    "split", "join", "round", "floor", "ceil",
 })
 
 
@@ -707,6 +709,36 @@ class Interpreter:
                     raise PlainlyCoreError(value + " needs a list of numbers", expr.line)
                 result = max(args[0]) if value == "largest" else min(args[0])
                 return self.checked_number(result, expr.line)
+            if value == "contains" and len(args) == 2:
+                if isinstance(args[0], str) and isinstance(args[1], str):
+                    return args[1] in args[0]
+                if isinstance(args[0], list):
+                    return any(type(item) is type(args[1]) and item == args[1] for item in args[0])
+            if value in ("starts_with", "ends_with") and len(args) == 2 and all(isinstance(x, str) for x in args):
+                return args[0].startswith(args[1]) if value == "starts_with" else args[0].endswith(args[1])
+            if value in ("uppercase", "lowercase", "trim") and len(args) == 1 and isinstance(args[0], str):
+                result = args[0].upper() if value == "uppercase" else args[0].lower() if value == "lowercase" else args[0].strip()
+                if len(result.encode("utf-8")) > MAX_TEXT_LENGTH:
+                    raise PlainlyCoreError("text result is too large", expr.line)
+                return result
+            if value == "split" and len(args) == 2 and all(isinstance(x, str) for x in args):
+                if not args[1]:
+                    raise PlainlyCoreError("split separator cannot be empty", expr.line)
+                parts = args[0].split(args[1], MAX_COLLECTION_ITEMS)
+                if len(parts) > MAX_COLLECTION_ITEMS:
+                    raise PlainlyCoreError("split result contains too many items", expr.line)
+                return parts
+            if value == "join" and len(args) == 2 and isinstance(args[0], list) and isinstance(args[1], str):
+                if not all(isinstance(item, str) for item in args[0]):
+                    raise PlainlyCoreError("join needs a list of text values", expr.line)
+                result = args[1].join(args[0])
+                if len(result.encode("utf-8")) > MAX_TEXT_LENGTH:
+                    raise PlainlyCoreError("text result is too large", expr.line)
+                return result
+            if value in ("round", "floor", "ceil") and len(args) == 1:
+                number = self.checked_number(args[0], expr.line)
+                result = round(number) if value == "round" else math.floor(number) if value == "floor" else math.ceil(number)
+                return self.checked_number(result, expr.line)
             function = self.functions.get(value)
             if function is not None:
                 parameters, body = function
@@ -889,7 +921,7 @@ def _infer_expression_type(expr, environment):
     if expr.kind == "unary":
         return "boolean" if expr.value == "not" else "number"
     if expr.kind == "call":
-        if expr.value in ("length", "sqrt", "absolute", "largest", "smallest", "round", "floor", "ceil"):
+        if expr.value in ("length", "sqrt", "absolute", "largest", "smallest"):
             return "number"
         if expr.value in ("contains", "starts_with", "ends_with"):
             return "boolean"
