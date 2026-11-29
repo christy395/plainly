@@ -10,7 +10,7 @@ import math
 import re
 from dataclasses import dataclass
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 MAX_SOURCE_BYTES = 1024 * 1024
 MAX_LINE_LENGTH = 8192
 MAX_SOURCE_LINES = 100000
@@ -96,6 +96,7 @@ _BUILTIN_FUNCTIONS = frozenset({
     "length", "at", "sqrt", "absolute", "largest", "smallest",
     "contains", "starts_with", "ends_with", "uppercase", "lowercase", "trim",
     "split", "join", "round", "floor", "ceil", "record", "field", "set_field",
+    "keys", "values", "has_field", "remove_field",
 })
 
 
@@ -297,8 +298,9 @@ class ExpressionParser:
                             break
                         if not self.accept(","):
                             raise PlainlyCoreError("expected ',' or ')' after function input", token.line)
-                        if len(args) >= 16:
-                            raise PlainlyCoreError("a function call may have at most 16 inputs", token.line)
+                        max_inputs = 64 if word == "record" else 16
+                        if len(args) >= max_inputs:
+                            raise PlainlyCoreError("a function call may have at most %d inputs" % max_inputs, token.line)
                 left = Expr("call", word, tuple(args), token.line)
             else:
                 # Combine adjacent ordinary words into one variable name.
@@ -643,15 +645,17 @@ def parse_file(path, max_modules=128, max_depth=16, max_total_bytes=8 * MAX_SOUR
     return load(entry, 0)
 
 
-def _show(value):
+def _show(value, depth=0):
+    if depth > MAX_AST_DEPTH:
+        raise PlainlyCoreError("display value nesting is too deep")
     if isinstance(value, bool):
         return "yes" if value else "no"
     if isinstance(value, float):
         return str(int(value)) if value.is_integer() else "%.12g" % value
     if isinstance(value, list):
-        return "[" + ", ".join(_show(item) for item in value) + "]"
+        return "[" + ", ".join(_show(item, depth + 1) for item in value) + "]"
     if isinstance(value, dict):
-        return "{" + ", ".join(json.dumps(key, ensure_ascii=False) + ": " + _show(item)
+        return "{" + ", ".join(json.dumps(key, ensure_ascii=False) + ": " + _show(item, depth + 1)
                                for key, item in sorted(value.items())) + "}"
     return str(value)
 
@@ -682,6 +686,29 @@ def _record_field(record, key, line):
     return record[key]
 
 
+def _record_contains_reference(target, candidate, line):
+    pending = [(candidate, 0)]
+    seen = set()
+    visited = 0
+    while pending:
+        current, depth = pending.pop()
+        if current is target:
+            return True
+        if depth > MAX_AST_DEPTH:
+            raise PlainlyCoreError("record value nesting is too deep", line)
+        if isinstance(current, (list, dict)):
+            identity = id(current)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            visited += 1
+            if visited > MAX_RUNTIME_VALUES:
+                raise PlainlyCoreError("record value is too large", line)
+            children = current.values() if isinstance(current, dict) else current
+            pending.extend((item, depth + 1) for item in children)
+    return False
+
+
 def _record_set_field(record, key, value, line):
     if not isinstance(record, dict) or not isinstance(key, str):
         raise PlainlyCoreError("set_field needs a record and a text field name", line)
@@ -689,8 +716,36 @@ def _record_set_field(record, key, value, line):
         raise PlainlyCoreError("record cannot contain more than 32 fields", line)
     if not key or len(key) > 64:
         raise PlainlyCoreError("record field names must be non-empty text up to 64 characters", line)
+    if _record_contains_reference(record, value, line):
+        raise PlainlyCoreError("record update would create a cyclic value", line)
     record[key] = value
     return value
+
+
+def _record_keys(record, line):
+    if not isinstance(record, dict):
+        raise PlainlyCoreError("keys needs a record", line)
+    return list(record.keys())
+
+
+def _record_values(record, line):
+    if not isinstance(record, dict):
+        raise PlainlyCoreError("values needs a record", line)
+    return list(record.values())
+
+
+def _record_has_field(record, key, line):
+    if not isinstance(record, dict) or not isinstance(key, str):
+        raise PlainlyCoreError("has_field needs a record and a text field name", line)
+    return key in record
+
+
+def _record_remove_field(record, key, line):
+    if not isinstance(record, dict) or not isinstance(key, str):
+        raise PlainlyCoreError("remove_field needs a record and a text field name", line)
+    if key not in record:
+        raise PlainlyCoreError("record has no field %r" % key, line)
+    return record.pop(key)
 
 
 class _ReturnSignal(Exception):
@@ -788,6 +843,14 @@ class Interpreter:
                 return _record_field(args[0], args[1], expr.line)
             if value == "set_field" and len(args) == 3:
                 return _record_set_field(args[0], args[1], args[2], expr.line)
+            if value == "keys" and len(args) == 1:
+                return _record_keys(args[0], expr.line)
+            if value == "values" and len(args) == 1:
+                return _record_values(args[0], expr.line)
+            if value == "has_field" and len(args) == 2:
+                return _record_has_field(args[0], args[1], expr.line)
+            if value == "remove_field" and len(args) == 2:
+                return _record_remove_field(args[0], args[1], expr.line)
             if value == "length" and len(args) == 1 and isinstance(args[0], (str, list, dict)):
                 return len(args[0])
             if value == "at" and len(args) == 2 and isinstance(args[0], list):
@@ -1062,6 +1125,12 @@ def _infer_expression_type(expr, environment):
             return "list"
         if expr.value == "record":
             return "record"
+        if expr.value in ("keys", "values"):
+            return "list"
+        if expr.value == "has_field":
+            return "boolean"
+        if expr.value == "remove_field":
+            return "any"
         return "any"
     if expr.kind == "binary":
         left = _infer_expression_type(expr.children[0], environment)
