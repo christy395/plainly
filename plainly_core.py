@@ -288,6 +288,14 @@ class ExpressionParser:
                     if len(items) >= MAX_COLLECTION_ITEMS:
                         raise PlainlyCoreError("list literal contains too many items", token.line)
             left = Expr("list", None, tuple(items), token.line)
+        elif token.kind == "identifier" and word == "the" and self.current() and self.current().value.lower() == "words":
+            self.take()
+            phrase_tokens = []
+            while self.current() is not None:
+                phrase_tokens.append(self.take().value)
+            if not phrase_tokens:
+                raise PlainlyCoreError("write at least one word after 'the words'", token.line)
+            left = Expr("literal", " ".join(phrase_tokens), (), token.line)
         elif token.kind == "identifier":
             if self.accept("("):
                 args = []
@@ -325,13 +333,6 @@ class ExpressionParser:
             raise PlainlyCoreError("expected a number, text, yes/no value, name, or '('", token.line)
 
         while True:
-            # Record property access binds more tightly than every binary operator.
-            if self.accept("."):
-                field_token = self.take()
-                if field_token is None or field_token.kind != "identifier":
-                    raise PlainlyCoreError("expected a record field name after '.'", token.line)
-                left = Expr("field", field_token.value, (left,), field_token.line)
-                continue
             op, consumed = self.operator()
             if op is None:
                 break
