@@ -17,7 +17,17 @@ A source file uses UTF-8 and the .plain extension. Each statement occupies one l
 
 Names use ASCII letters, digits, and underscores, and must begin with a letter or underscore. Names are case-sensitive and may contain up to six words separated by single spaces. Reserved language words and operators cannot be part of a variable name. For example, `player score` is valid.
 
-## Beginner-friendly writing\n\nPlainly supports an easy text form that does not need quotation marks. Write `say the words Hello there` to display Hello there, or `let greeting be the words Welcome` to remember that text. The words after `the words` are treated as the text value until the end of that line. This is the first step toward a fully punctuation-free beginner syntax; older forms remain accepted while the language is rebuilt.\n\n~~~plain\nsay the words Hello there\nlet greeting be the words Welcome to Plainly\nsay greeting\n~~~\n\n## Statements
+## Beginner-friendly writing
+
+Plainly supports an easy text form that does not need quotation marks. Write `say the words Hello there` to display Hello there, or `let greeting be the words Welcome` to remember that text. The words after `the words` are treated as the text value until the end of that line. This is the first step toward a fully punctuation-free beginner syntax; older forms remain accepted while the language is rebuilt.
+
+~~~plain
+say the words Hello there
+let greeting be the words Welcome to Plainly
+say greeting
+~~~
+
+## Statements
 
 Variables may declare an optional type: `let score as number be 10`. Supported types are `number`, `text`, `boolean` (yes/no), `list`, `record`, and `any`. The independent checker rejects mismatches it can determine before execution; values whose types are unknown until runtime are checked when assigned. Untyped declarations retain dynamic behavior.
 
