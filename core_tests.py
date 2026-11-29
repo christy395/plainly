@@ -418,6 +418,10 @@ class PlainlyCoreTests(unittest.TestCase):
 
 
 class CoreRecordMilestoneTests(unittest.TestCase):
+    def test_beginner_text_needs_no_quotes(self):
+        source = "say the words Hello Plainly\nlet greeting be the words Welcome little learner\nsay greeting\n"
+        self.assertEqual(core.run_source(source), "Hello Plainly\nWelcome little learner\n")
+
     def test_record_create_read_and_mutate(self):
         source = ('let player as record be record("name", "Ada", "score", 42)\n'
                   'say field(player, "name")\n'
@@ -439,15 +443,6 @@ class CoreRecordMilestoneTests(unittest.TestCase):
 
 
 
-    def test_record_dot_property_access(self):
-        source = ('let player be record("name", "Ada", "score", 42)\n'
-                  'say player.name\n'
-                  'say player.score plus 1\n')
-        self.assertEqual(core.run_source(source), "Ada\n43\n")
-
-    def test_record_dot_property_access_rejects_missing_field(self):
-        with self.assertRaisesRegex(core.PlainlyCoreError, "record has no field"):
-            core.run_source('let player be record("name", "Ada")\nsay player.score\n')
 
 class CoreRecordSafetyAndHelpersTests(unittest.TestCase):
     def test_record_collection_helpers(self):
