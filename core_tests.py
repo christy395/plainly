@@ -6,6 +6,10 @@ import plainly_core as core
 
 
 class PlainlyCoreTests(unittest.TestCase):
+    def test_untyped_variables_keep_dynamic_assignment_behavior(self):
+        source = 'let value be 10\nset value to "ten"\nsay value\n'
+        self.assertEqual(core.run_source(source), "ten\n")
+
     def test_typed_variables_accept_matching_values(self):
         source = 'let score as number be 10\nset score to score plus 5\nsay score\n'
         self.assertEqual(core.run_source(source), "15\n")

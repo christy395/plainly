@@ -922,7 +922,7 @@ def check_types(program):
                 if statement.value in env:
                     raise PlainlyCoreError("name %r has already been declared" % statement.value, statement.line)
                 actual = _infer_expression_type(statement.expression, env)
-                expected = statement.type_hint or actual
+                expected = statement.type_hint or "any"
                 if statement.type_hint and not _type_accepts(expected, actual):
                     raise PlainlyCoreError("declared %s variable %r cannot receive %s" %
                                            (expected, statement.value, actual), statement.line)
