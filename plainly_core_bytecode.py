@@ -28,7 +28,7 @@ OPS = {
     "TRY_BEGIN": 23, "END_TRY": 24, "CATCH_END": 25,
 }
 _ALLOWED_BINARY = {"+", "-", "*", "/", "//", "%", "**", "==", "!=", "<", "<=", ">", ">="}
-_ALLOWED_CALLS = {"length", "at", "sqrt", "absolute", "largest", "smallest", "contains", "starts_with", "ends_with", "uppercase", "lowercase", "trim", "split", "join", "round", "floor", "ceil"}
+_ALLOWED_CALLS = {"length", "at", "sqrt", "absolute", "largest", "smallest", "contains", "starts_with", "ends_with", "uppercase", "lowercase", "trim", "split", "join", "round", "floor", "ceil", "record", "field", "set_field"}
 
 
 class CoreBytecodeError(Exception):
@@ -446,7 +446,13 @@ class VirtualMachine:
         return checker.checked_number(result, line)
 
     def builtin(self, name, args, line):
-        if name == "length" and len(args) == 1 and isinstance(args[0], (str, list)):
+        if name == "record":
+            return core._record_value(args, line)
+        if name == "field" and len(args) == 2:
+            return core._record_field(args[0], args[1], line)
+        if name == "set_field" and len(args) == 3:
+            return core._record_set_field(args[0], args[1], args[2], line)
+        if name == "length" and len(args) == 1 and isinstance(args[0], (str, list, dict)):
             return len(args[0])
         if name == "at" and len(args) == 2 and isinstance(args[0], list):
             index = core.Interpreter().checked_number(args[1], line)
