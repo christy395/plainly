@@ -1,5 +1,11 @@
 # Changelog
 
+## Core 0.6 (independent core)
+
+- Add bounded mutable record values using record, field, and set_field built-ins.
+- Support nested records, field-count and key-length limits, runtime value accounting, and record-aware type annotations in both execution backends.
+- Document record construction, access, mutation, and current class/property syntax limitations.
+
 ## Core 0.5 (independent core)
 
 - Add typed function parameters and declared return types, with static checks for known return mismatches and runtime checks for dynamic arguments and results.
