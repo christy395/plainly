@@ -15,6 +15,24 @@ class CoreBytecodeTests(unittest.TestCase):
         self.assertEqual(core.run_source(source), expected)
         self.assertEqual(bytecode.run_source(source), expected)
 
+    def test_typed_variables_work_in_both_backends(self):
+        source = 'let score as number be 10\nset score to score plus 5\nsay score\n'
+        self.assertBothBackends(source, "15\n")
+
+    def test_typed_variables_reject_wrong_values_in_bytecode_backend(self):
+        source = 'let score as number be 10\nset score to "ten"\n'
+        with self.assertRaisesRegex(core.PlainlyCoreError, "cannot assign text to number"):
+            bytecode.run_source(source)
+
+    def test_typed_variable_runtime_check_in_bytecode_backend(self):
+        source = (
+            "define identity(value) do\nreturn value\nend define\n"
+            "let score as number be identity(10)\n"
+            'set score to identity("ten")\n'
+        )
+        with self.assertRaisesRegex(core.PlainlyCoreError, "expected number but received text"):
+            bytecode.run_source(source)
+
     def test_arithmetic_and_precedence(self):
         self.assertBothBackends("say (2 plus 3) times 4\nsay 2 ** 3 ** 2\n", "20\n512\n")
 

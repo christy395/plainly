@@ -19,6 +19,8 @@ Names use ASCII letters, digits, and underscores, and must begin with a letter o
 
 ## Statements
 
+Variables may declare an optional type: `let score as number be 10`. Supported types are `number`, `text`, `boolean` (yes/no), `list`, and `any`. The independent checker rejects mismatches it can determine before execution; values whose types are unknown until runtime are checked when assigned. Untyped declarations retain dynamic behavior.
+
 Declare a value once:
 
 ~~~plain
@@ -134,7 +136,7 @@ say double(21)
 
 The importer resolves paths relative to the importing file. Imports cannot escape the entry file's project directory; absolute paths, parent-directory segments, symlink-resolved escapes, cycles, excessive depth, excessive module count, and excessive combined source size are rejected. Imported statements are expanded into one program before execution or compilation. Each canonical module is expanded only once per project, even when imported from more than one file. This is a simple source-module system, not a package registry or dynamic runtime loader.
 
-Records, nullable/maybe values, exception-handling blocks, asynchronous tasks, static type declarations, and a versioned public standard-library API are not implemented in the independent core yet.
+Records/classes, nullable/maybe values, exception-handling blocks, asynchronous tasks, and a versioned public standard-library API are not implemented in the independent core yet. The current checker focuses on explicit variable annotations and is not a complete generic or flow-sensitive type system.
 
 ## Current core limits
 

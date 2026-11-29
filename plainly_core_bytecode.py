@@ -24,7 +24,7 @@ OPS = {
     "POP": 6, "DUP": 17, "BOOL_CHECK": 18, "UNARY": 7, "BINARY": 8, "CALL": 9, "BUILD_LIST": 10,
     "JUMP": 11, "JUMP_FALSE": 12, "JUMP_TRUE": 13,
     "REPEAT_START": 14, "REPEAT_NEXT": 15, "HALT": 16,
-    "CALL_USER": 20, "RETURN": 21,
+    "CALL_USER": 20, "RETURN": 21, "DECLARE_TYPED": 22,
 }
 _ALLOWED_BINARY = {"+", "-", "*", "/", "//", "%", "**", "==", "!=", "<", "<=", ">", ">="}
 _ALLOWED_CALLS = {"length", "at", "sqrt", "absolute", "largest", "smallest"}
@@ -116,7 +116,10 @@ class Compiler:
             kind = statement.kind
             if kind == "let":
                 self.expression(statement.expression)
-                self.emit("DECLARE", statement.value, line)
+                if statement.type_hint:
+                    self.emit("DECLARE_TYPED", statement.value, statement.type_hint, line)
+                else:
+                    self.emit("DECLARE", statement.value, line)
             elif kind == "set":
                 self.expression(statement.expression)
                 self.emit("STORE", statement.value, line)
@@ -221,7 +224,7 @@ def _validate_program(program):
                 raise CoreBytecodeError("invalid instruction at index %d" % index)
             op = item[0]
             expected = {
-                "CONST": 3, "LOAD": 3, "DECLARE": 3, "STORE": 3, "SAY": 2,
+                "CONST": 3, "LOAD": 3, "DECLARE": 3, "DECLARE_TYPED": 4, "STORE": 3, "SAY": 2,
                 "POP": 2, "DUP": 2, "BOOL_CHECK": 2, "UNARY": 3, "BINARY": 3,
                 "CALL": 4, "CALL_USER": 4, "RETURN": 2, "BUILD_LIST": 3,
                 "JUMP": 3, "JUMP_FALSE": 3, "JUMP_TRUE": 3,
@@ -231,8 +234,10 @@ def _validate_program(program):
                 raise CoreBytecodeError("invalid operands for instruction %d" % index)
             if version == 1 and op in ("CALL_USER", "RETURN"):
                 raise CoreBytecodeError("version-1 bytecode cannot contain function instructions")
-            if op in ("LOAD", "DECLARE", "STORE") and not core.is_valid_name(item[1]):
+            if op in ("LOAD", "DECLARE", "DECLARE_TYPED", "STORE") and not core.is_valid_name(item[1]):
                 raise CoreBytecodeError("invalid variable name in bytecode")
+            if op == "DECLARE_TYPED" and item[2] not in core._TYPE_NAMES:
+                raise CoreBytecodeError("invalid declared type in bytecode")
             if op == "CONST":
                 value = item[1]
                 if type(value) not in (bool, int, float, str):
@@ -357,6 +362,7 @@ class VirtualMachine:
         self.active_frames = [self.variables]
         self.functions = {}
         self.call_depth = 0
+        self.type_frames = [{}]
 
     def tick(self, line):
         self.budget -= 1
@@ -459,7 +465,7 @@ class VirtualMachine:
                 if item[1] not in self.variables:
                     raise core.PlainlyCoreError("unknown name %r" % item[1], line)
                 self.push(self.variables[item[1]], line)
-            elif op in ("DECLARE", "STORE"):
+            elif op in ("DECLARE", "DECLARE_TYPED", "STORE"):
                 value = self.pop(line)
                 name = item[1]
                 exists = name in self.variables
@@ -467,7 +473,14 @@ class VirtualMachine:
                     raise core.PlainlyCoreError("name %r has already been declared" % name, line)
                 if op == "STORE" and not exists:
                     raise core.PlainlyCoreError("cannot set unknown name %r" % name, line)
-                self._store_value(name, value, line, op == "DECLARE")
+                if op == "DECLARE_TYPED":
+                    core._check_value_type(value, item[2], line)
+                    self.type_frames[-1][name] = item[2]
+                elif op == "STORE":
+                    expected_type = self.type_frames[-1].get(name)
+                    if expected_type:
+                        core._check_value_type(value, expected_type, line)
+                self._store_value(name, value, line, op in ("DECLARE", "DECLARE_TYPED"))
             elif op == "SAY":
                 value = core._show(self.pop(line))
                 size = len(value.encode("utf-8")) + 1
@@ -522,6 +535,7 @@ class VirtualMachine:
                     frame = {}
                     self.variables = frame
                     self.active_frames.append(frame)
+                    self.type_frames.append({})
                     self.stack = []
                     self.repeats = []
                     self.call_depth += 1
@@ -534,6 +548,7 @@ class VirtualMachine:
                     finally:
                         self.call_depth -= 1
                         self.active_frames.pop()
+                        self.type_frames.pop()
                         self.variables, self.stack, self.repeats = previous_variables, previous_stack, previous_repeats
                     self.push(result, line)
             elif op == "BUILD_LIST":
@@ -596,13 +611,14 @@ class VirtualMachine:
         self.output = []
         self.output_bytes = 0
         self.call_depth = 0
+        self.type_frames = [{}]
         self._execute(program["code"])
         return "\n".join(self.output) + ("\n" if self.output else "")
 
 
 def compile_source(source):
     try:
-        return Compiler().compile(core.parse(source))
+        return Compiler().compile(core.check_types(core.parse(source)))
     except core.PlainlyCoreError:
         raise
     except CoreBytecodeError:
@@ -616,7 +632,7 @@ def run_source(source, max_steps=core.MAX_STEPS):
 
 
 def compile_file(source_path, output_path=None):
-    program = Compiler().compile(core.parse_file(source_path))
+    program = Compiler().compile(core.check_types(core.parse_file(source_path)))
     blob = dumps(program)
     if output_path is None:
         output_path = os.path.splitext(source_path)[0] + ".core.pbc"

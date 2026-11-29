@@ -70,6 +70,7 @@ class Statement:
     body: tuple
     alternate: tuple
     line: int
+    type_hint: object = None
 
 
 @dataclass(frozen=True)
@@ -83,7 +84,7 @@ _RESERVED_NAME_WORDS = frozenset({
     "is", "equals", "equal", "plus", "minus", "times",
     "divided", "by", "less", "greater", "at", "most", "least",
     "be", "to", "then", "do", "otherwise", "end",
-    "let", "set", "say", "show", "display", "print",
+    "let", "set", "say", "show", "display", "print", "as",
     "if", "while", "repeat", "note", "define", "return", "import",
 })
 
@@ -378,14 +379,27 @@ class Parser:
                                   if tokens[i].kind == "identifier" and words[i] == "be"), None)
                 if delimiter is None or delimiter == 1:
                     raise PlainlyCoreError(
-                        "use: let name be expression (names may contain up to %d words)" % MAX_NAME_WORDS,
+                        "use: let name [as type] be expression (names may contain up to %d words)" % MAX_NAME_WORDS,
                         line,
                     )
-                name_tokens = tokens[1:delimiter]
+                annotation = next((i for i in range(1, delimiter)
+                                   if tokens[i].kind == "identifier" and words[i] == "as"), None)
+                name_end = annotation if annotation is not None else delimiter
+                name_tokens = tokens[1:name_end]
                 name = " ".join(token.value for token in name_tokens)
                 if any(token.kind != "identifier" for token in name_tokens) or not is_valid_name(name):
                     raise PlainlyCoreError("invalid variable name; use up to %d ordinary words" % MAX_NAME_WORDS, line)
-                result.append(Statement("let", name, self.expression(tokens[delimiter + 1:]), (), (), line))
+                type_hint = None
+                if annotation is not None:
+                    type_tokens = tokens[annotation + 1:delimiter]
+                    if len(type_tokens) != 1 or type_tokens[0].kind != "identifier":
+                        raise PlainlyCoreError("use one type name after 'as'", line)
+                    type_hint = type_tokens[0].value.lower()
+                    if type_hint not in ("number", "text", "boolean", "yesno", "list", "any"):
+                        raise PlainlyCoreError("unknown variable type %r" % type_hint, line)
+                    if type_hint == "yesno":
+                        type_hint = "boolean"
+                result.append(Statement("let", name, self.expression(tokens[delimiter + 1:]), (), (), line, type_hint))
             elif first == "set":
                 delimiter = next((i for i in range(1, len(tokens))
                                   if tokens[i].kind == "identifier" and words[i] == "to"), None)
@@ -600,6 +614,7 @@ class Interpreter:
         self.variables = {}
         self.active_frames = [self.variables]
         self.functions = {}
+        self.type_frames = [{}]
         self.call_depth = 0
         self.output = output if output is not None else []
         self.output_bytes = 0
@@ -705,6 +720,7 @@ class Interpreter:
                 previous = self.variables
                 self.variables = {}
                 self.active_frames.append(self.variables)
+                self.type_frames.append({})
                 self.call_depth += 1
                 try:
                     for name, argument in zip(parameters, args):
@@ -717,6 +733,7 @@ class Interpreter:
                 finally:
                     self.call_depth -= 1
                     self.active_frames.pop()
+                    self.type_frames.pop()
                     self.variables = previous
             raise PlainlyCoreError("unknown function or wrong inputs for %r" % value, expr.line)
 
@@ -799,11 +816,17 @@ class Interpreter:
                 if statement.value in self.variables:
                     raise PlainlyCoreError("name %r has already been declared" % statement.value, statement.line)
                 value = self.evaluate(statement.expression)
+                if statement.type_hint:
+                    _check_value_type(value, statement.type_hint, statement.line)
+                    self.type_frames[-1][statement.value] = statement.type_hint
                 self.store_value(statement.value, value, statement.line, True)
             elif kind == "set":
                 if statement.value not in self.variables:
                     raise PlainlyCoreError("cannot set unknown name %r" % statement.value, statement.line)
                 value = self.evaluate(statement.expression)
+                expected_type = self.type_frames[-1].get(statement.value)
+                if expected_type:
+                    _check_value_type(value, expected_type, statement.line)
                 self.store_value(statement.value, value, statement.line, False)
             elif kind == "say":
                 value = _show(self.evaluate(statement.expression))
@@ -829,14 +852,119 @@ class Interpreter:
                 raise PlainlyCoreError("unsupported statement", statement.line)
 
 
+
+
+_TYPE_NAMES = frozenset(("number", "text", "boolean", "list", "any"))
+
+
+def _runtime_type(value):
+    if isinstance(value, bool):
+        return "boolean"
+    if _is_number(value):
+        return "number"
+    if isinstance(value, str):
+        return "text"
+    if isinstance(value, list):
+        return "list"
+    return "any"
+
+
+def _type_accepts(expected, actual):
+    return expected == "any" or actual == "any" or expected == actual
+
+
+def _check_value_type(value, expected, line):
+    actual = _runtime_type(value)
+    if not _type_accepts(expected, actual):
+        raise PlainlyCoreError("expected %s but received %s" % (expected, actual), line)
+
+
+def _infer_expression_type(expr, environment):
+    if expr.kind == "literal":
+        return _runtime_type(expr.value)
+    if expr.kind == "list":
+        return "list"
+    if expr.kind == "name":
+        return environment.get(expr.value, "any")
+    if expr.kind == "unary":
+        return "boolean" if expr.value == "not" else "number"
+    if expr.kind == "call":
+        if expr.value in ("length", "sqrt", "absolute", "largest", "smallest"):
+            return "number"
+        if expr.value in ("contains", "starts_with", "ends_with"):
+            return "boolean"
+        if expr.value in ("uppercase", "lowercase", "trim", "join"):
+            return "text"
+        if expr.value == "split":
+            return "list"
+        return "any"
+    if expr.kind == "binary":
+        left = _infer_expression_type(expr.children[0], environment)
+        right = _infer_expression_type(expr.children[1], environment)
+        if expr.value in ("and", "or", "==", "!=", "<", "<=", ">", ">="):
+            return "boolean"
+        if expr.value == "+" and left == right and left in ("number", "text"):
+            return left
+        if expr.value in ("+", "-", "*", "/", "//", "%", "**"):
+            return "number"
+    return "any"
+
+
+def check_types(program):
+    """Statically validate explicit variable annotations when types are knowable."""
+    def block(statements, environment):
+        env = dict(environment)
+        for statement in statements:
+            kind = statement.kind
+            if kind == "define":
+                block(statement.body, {name: "any" for name in statement.expression})
+            elif kind == "let":
+                if statement.value in env:
+                    raise PlainlyCoreError("name %r has already been declared" % statement.value, statement.line)
+                actual = _infer_expression_type(statement.expression, env)
+                expected = statement.type_hint or actual
+                if statement.type_hint and not _type_accepts(expected, actual):
+                    raise PlainlyCoreError("declared %s variable %r cannot receive %s" %
+                                           (expected, statement.value, actual), statement.line)
+                env[statement.value] = expected
+            elif kind == "set":
+                actual = _infer_expression_type(statement.expression, env)
+                expected = env.get(statement.value)
+                if expected not in (None, "any") and not _type_accepts(expected, actual):
+                    raise PlainlyCoreError("cannot assign %s to %s variable %r" %
+                                           (actual, expected, statement.value), statement.line)
+            elif kind == "if":
+                condition = _infer_expression_type(statement.expression, env)
+                if condition not in ("boolean", "any"):
+                    raise PlainlyCoreError("if condition must be yes/no, not %s" % condition, statement.line)
+                left = block(statement.body, env)
+                right = block(statement.alternate, env)
+                for name in set(left) & set(right):
+                    if left[name] != right[name]:
+                        env[name] = "any"
+            elif kind == "while":
+                condition = _infer_expression_type(statement.expression, env)
+                if condition not in ("boolean", "any"):
+                    raise PlainlyCoreError("while condition must be yes/no, not %s" % condition, statement.line)
+                block(statement.body, env)
+            elif kind == "repeat":
+                count = _infer_expression_type(statement.expression, env)
+                if count not in ("number", "any"):
+                    raise PlainlyCoreError("repeat count must be a number", statement.line)
+                block(statement.body, env)
+        return env
+    block(program.statements, {})
+    return program
+
+
 def check_source(source):
-    return parse(source)
+    return check_types(parse(source))
 
 
 def run_source(source, max_steps=MAX_STEPS):
     if isinstance(max_steps, bool) or not isinstance(max_steps, int) or not 1 <= max_steps <= MAX_STEPS:
         raise PlainlyCoreError("execution budget must be an integer from 1 to %d" % MAX_STEPS)
-    program = parse(source)
+    program = check_types(parse(source))
     output = []
     Interpreter(output=output, max_steps=max_steps).execute_block(program.statements)
     return "\n".join(output) + ("\n" if output else "")
@@ -876,11 +1004,11 @@ def read_source_file(path):
         os.close(descriptor)
 
 def check_file(path):
-    return parse_file(path)
+    return check_types(parse_file(path))
 
 
 def run_file(path, max_steps=MAX_STEPS):
-    program = parse_file(path)
+    program = check_types(parse_file(path))
     if isinstance(max_steps, bool) or not isinstance(max_steps, int) or not 1 <= max_steps <= MAX_STEPS:
         raise PlainlyCoreError("execution budget must be an integer from 1 to %d" % MAX_STEPS)
     output = []

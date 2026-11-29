@@ -6,6 +6,31 @@ import plainly_core as core
 
 
 class PlainlyCoreTests(unittest.TestCase):
+    def test_typed_variables_accept_matching_values(self):
+        source = 'let score as number be 10\nset score to score plus 5\nsay score\n'
+        self.assertEqual(core.run_source(source), "15\n")
+
+    def test_typed_variable_rejects_wrong_initial_value_statically(self):
+        with self.assertRaisesRegex(core.PlainlyCoreError, "cannot receive text"):
+            core.check_source('let score as number be "ten"\n')
+
+    def test_typed_variable_rejects_wrong_assignment_statically(self):
+        with self.assertRaisesRegex(core.PlainlyCoreError, "cannot assign text to number"):
+            core.check_source('let score as number be 10\nset score to "ten"\n')
+
+    def test_typed_variable_checks_dynamic_values_at_runtime(self):
+        source = (
+            "define identity(value) do\nreturn value\nend define\n"
+            "let score as number be identity(10)\n"
+            'set score to identity("ten")\n'
+        )
+        with self.assertRaisesRegex(core.PlainlyCoreError, "expected number but received text"):
+            core.run_source(source)
+
+    def test_type_checker_rejects_non_boolean_conditions(self):
+        with self.assertRaisesRegex(core.PlainlyCoreError, "condition must be yes/no"):
+            core.check_source('if 5 then\nsay "bad"\nend if\n')
+
     def test_own_interpreter_arithmetic_and_output(self):
         source = 'let total be 6 plus 4 times 2\nsay total\n'
         self.assertEqual(core.run_source(source), "14\n")

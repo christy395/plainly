@@ -714,6 +714,11 @@ This release does not include Rust or Go compiler backends. The existing native 
 
 ## Roadmap
 
+- [x] Add explicit variable type annotations and static mismatch checks to the independent Core.
+- [ ] Add record types, field access, and typed function parameters/returns.
+- [ ] Add structured error handling and a documented standard library.
+
+
 ### Available in 1.5.0
 
 - [x] Independent Plainly tokenizer, parser, AST, and interpreter preview that does not generate or execute Python, JavaScript, or C.

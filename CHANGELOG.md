@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add optional variable type annotations (`number`, `text`, `boolean`, `list`, and `any`) to the independent core.
+- Add static diagnostics for known type mismatches and runtime type enforcement for dynamically evaluated values in both the AST interpreter and bytecode VM.
+
+
 ## 1.5.0
 
 - Start the independent Plainly core with its own tokenizer, parser, AST, and interpreter.
