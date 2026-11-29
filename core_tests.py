@@ -423,7 +423,7 @@ class CoreRecordMilestoneTests(unittest.TestCase):
                   'say field(player, "name")\n'
                   'say set_field(player, "score", field(player, "score") plus 1)\n'
                   'say field(player, "score")\n')
-        self.assertEqual(core.run_source(source), "Ada\n43\n")
+        self.assertEqual(core.run_source(source), "Ada\n43\n43\n")
 
     def test_nested_records_and_length(self):
         source = ('let user be record("profile", record("name", "Ada"))\n'
