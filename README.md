@@ -1,6 +1,6 @@
 # Plainly
 
-**A programming language written in plain English.**
+**A programming language that grows with the learner.**\n\nStart with everyday words. Learn one idea at a time. Build toward real programs without having to begin with punctuation-heavy syntax.
 
 Plainly lets you write programs as instructions instead of traditional punctuation-heavy code. Its source files use the `.plain` extension.
 
@@ -43,6 +43,18 @@ end if
 - [Known limitations](#known-limitations)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
+
+## Learn Plainly from the beginning
+
+Plainly is being rebuilt to make programming approachable to complete beginners, including very young learners. Start with words and ideas before advanced programming concepts.
+
+~~~plain
+say the words Hello there
+let my name be the words Ada
+say my name
+~~~
+
+The beginner text form does not require quotation marks. The language is still under active development, so this is an early learning-friendly step rather than a claim that every advanced feature already uses punctuation-free syntax.
 
 ## What Plainly can do
 
@@ -96,7 +108,7 @@ plainly core-execute core_hello.core.pbc
 
 Read the exact grammar and current limits in [LANGUAGE_SPEC.md](LANGUAGE_SPEC.md). Review the independent core's trust boundaries in [CORE_THREAT_MODEL.md](CORE_THREAT_MODEL.md).
 
-**Important:** this is the beginning of the rebuild, not full feature parity. The older `run`, `check`, `build`, `native`, `compile`, and `execute` commands still use the 1.4 implementation. The independent core interpreter now supports user-defined functions with parameters, local variables, return values, forward references, and bounded recursion. The independent bytecode compiler/VM now supports user-defined functions and project-local source imports. The independent core now supports optional static variable types (including records), typed function parameters and return values, structured try/catch for catchable runtime errors, and bounded mutable record values through record/field/set_field/keys/values/has_field/remove_field built-ins. Class declarations, property-dot syntax, a browser target, and a production web framework remain planned stages, not shipped features.
+**Important:** this is the beginning of the rebuild, not full feature parity. The older `run`, `check`, `build`, `native`, `compile`, and `execute` commands still use the 1.4 implementation. The independent core interpreter now supports user-defined functions with parameters, local variables, return values, forward references, and bounded recursion. The independent bytecode compiler/VM now supports user-defined functions and project-local source imports. The independent core now supports optional static variable types (including records), typed function parameters and return values, structured try/catch for catchable runtime errors, and bounded mutable record values through record/field/set_field/keys/values/has_field/remove_field built-ins. Class declarations, a browser target, and a production web framework remain planned stages, not shipped features. The independent core is still being rebuilt toward a simpler natural-English grammar.
 
 ## Installation
 
@@ -719,7 +731,7 @@ This release does not include Rust or Go compiler backends. The existing native 
 - [x] Add typed function parameters and return values with static diagnostics and runtime checks in both backends.
 - [x] Add structured try/catch handling for catchable runtime errors, with non-catchable execution-budget failures.
 - [x] Add bounded mutable record values, field access and updates, record helpers, and cross-backend regression tests.
-- [ ] Add class declarations, property-dot syntax, flow-sensitive type checking, and a versioned, documented standard-library API.
+- [ ] Add beginner-friendly natural-English record field access, class declarations, flow-sensitive type checking, and a versioned, documented standard-library API.
 
 
 ### Available in 1.5.0
