@@ -317,5 +317,41 @@ say at(names, 3)
         }
         self.assertEqual(bytecode.VirtualMachine().run(bytecode.loads(bytecode.dumps(legacy))), "42\n")
 
+    def test_bytecode_v2_user_function_instruction_remains_loadable(self):
+        legacy = {
+            "format": 2,
+            "code": [
+                ["CONST", 20, 1], ["CONST", 22, 1],
+                ["CALL_USER", "add", 2, 1], ["SAY", 1], ["HALT"],
+            ],
+            "functions": {
+                "add": {
+                    "parameters": ["a", "b"],
+                    "code": [
+                        ["LOAD", "a", 2], ["LOAD", "b", 2],
+                        ["BINARY", "+", 2], ["RETURN", 2],
+                    ],
+                },
+            },
+        }
+        self.assertEqual(bytecode.VirtualMachine().run(bytecode.loads(bytecode.dumps(legacy))), "42\n")
+
+    def test_bytecode_catch_variable_is_removed_after_handler(self):
+        source = (
+            "try do\nsay missing_name\n"
+            "catch issue do\nsay issue\nend try\n"
+            "say issue\n"
+        )
+        with self.assertRaisesRegex(core.PlainlyCoreError, "unknown name"):
+            bytecode.run_source(source)
+
+    def test_bytecode_try_restores_repeat_state_after_error(self):
+        source = (
+            "try do\nrepeat 2 times do\nsay 1 divided by 0\nend repeat\n"
+            "catch issue do\nsay \"caught\"\nend try\n"
+            "say \"after\"\n"
+        )
+        self.assertEqual(bytecode.run_source(source), "caught\nafter\n")
+
 if __name__ == "__main__":
     unittest.main()

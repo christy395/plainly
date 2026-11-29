@@ -157,7 +157,7 @@ say problem
 end try
 ~~~
 
-Syntax, parsing, and static-checking errors happen before execution and cannot be caught by a running program. Execution-budget errors are deliberately non-catchable so a program cannot hide resource exhaustion. The catch variable exists only while the handler runs.
+Syntax, parsing, and static-checking errors happen before execution and cannot be caught by a running program. Execution-budget errors are deliberately non-catchable so a program cannot hide resource exhaustion. The catch variable exists only while the handler runs. The bytecode VM restores loop and expression-stack state when control transfers into a handler.
 
 ### Project-local modules (Core 0.3)
 

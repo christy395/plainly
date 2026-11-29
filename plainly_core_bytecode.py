@@ -25,7 +25,7 @@ OPS = {
     "JUMP": 11, "JUMP_FALSE": 12, "JUMP_TRUE": 13,
     "REPEAT_START": 14, "REPEAT_NEXT": 15, "HALT": 16,
     "CALL_USER": 20, "RETURN": 21, "DECLARE_TYPED": 22,
-    "TRY_BEGIN": 23, "END_TRY": 24,
+    "TRY_BEGIN": 23, "END_TRY": 24, "CATCH_END": 25,
 }
 _ALLOWED_BINARY = {"+", "-", "*", "/", "//", "%", "**", "==", "!=", "<", "<=", ">", ">="}
 _ALLOWED_CALLS = {"length", "at", "sqrt", "absolute", "largest", "smallest", "contains", "starts_with", "ends_with", "uppercase", "lowercase", "trim", "split", "join", "round", "floor", "ceil"}
@@ -162,6 +162,7 @@ class Compiler:
                 finish = self.emit("JUMP", -1, line)
                 self.patch(begin, len(self.code))
                 self.block(statement.alternate)
+                self.emit("CATCH_END", statement.value, line)
                 self.patch(finish, len(self.code))
             elif kind in ("define", "import"):
                 continue
@@ -248,7 +249,7 @@ def _validate_program(program):
                 "CALL": 4, "CALL_USER": 4, "RETURN": 2, "BUILD_LIST": 3,
                 "JUMP": 3, "JUMP_FALSE": 3, "JUMP_TRUE": 3,
                 "REPEAT_START": 3, "REPEAT_NEXT": 3, "HALT": 1,
-                "TRY_BEGIN": 4, "END_TRY": 2,
+                "TRY_BEGIN": 4, "END_TRY": 2, "CATCH_END": 3,
             }[op]
             if len(item) != expected:
                 raise CoreBytecodeError("invalid operands for instruction %d" % index)
@@ -258,8 +259,10 @@ def _validate_program(program):
                 raise CoreBytecodeError("invalid variable name in bytecode")
             if op == "TRY_BEGIN" and (version != 3 or not core.is_valid_name(item[2])):
                 raise CoreBytecodeError("invalid try/catch instruction")
-            if op == "END_TRY" and version != 3:
+            if op in ("END_TRY", "CATCH_END") and version != 3:
                 raise CoreBytecodeError("invalid try/catch instruction")
+            if op == "CATCH_END" and not core.is_valid_name(item[1]):
+                raise CoreBytecodeError("invalid catch cleanup instruction")
             if op == "DECLARE_TYPED" and item[2] not in core._TYPE_NAMES:
                 raise CoreBytecodeError("invalid declared type in bytecode")
             if op == "CONST":
@@ -286,7 +289,7 @@ def _validate_program(program):
             if op == "CALL" and (not isinstance(item[1], str) or item[1] not in _ALLOWED_CALLS
                                  or type(item[2]) is not int or not 0 <= item[2] <= 16):
                 raise CoreBytecodeError("invalid builtin call")
-            if op == "CALL_USER" and (version != VERSION or not isinstance(item[1], str)
+            if op == "CALL_USER" and (version not in (2, VERSION) or not isinstance(item[1], str)
                                       or not core._NAME_WORD.fullmatch(item[1])
                                       or type(item[2]) is not int or not 0 <= item[2] <= 16):
                 raise CoreBytecodeError("invalid user function call")
@@ -513,7 +516,7 @@ class VirtualMachine:
             pc += 1
             try:
                 if op == "HALT":
-                    if in_function or self.stack or self.repeats:
+                    if in_function or self.stack or self.repeats or handlers:
                         raise CoreBytecodeError("bytecode halted with an unbalanced runtime stack")
                     return False, None
                 if op == "CONST":
@@ -661,17 +664,24 @@ class VirtualMachine:
                         raise CoreBytecodeError("function returned with an unbalanced runtime stack")
                     return True, result
                 elif op == "TRY_BEGIN":
-                    handlers.append((item[1], item[2], len(self.stack)))
+                    handlers.append((item[1], item[2], len(self.stack), len(self.repeats)))
                 elif op == "END_TRY":
                     if not handlers:
                         raise CoreBytecodeError("try/catch handler stack underflow")
                     handlers.pop()
+                elif op == "CATCH_END":
+                    name = item[1]
+                    if name not in self.variables:
+                        raise CoreBytecodeError("catch variable cleanup without a matching variable")
+                    del self.variables[name]
+                    self.type_frames[-1].pop(name, None)
 
             except core.PlainlyCoreError as error:
                 if not error.catchable or not handlers:
                     raise
-                target, error_name, stack_depth = handlers.pop()
+                target, error_name, stack_depth, repeat_depth = handlers.pop()
                 del self.stack[stack_depth:]
+                del self.repeats[repeat_depth:]
                 if error_name in self.variables:
                     raise core.PlainlyCoreError("catch variable %r is already declared" % error_name,
                                                 line) from None
