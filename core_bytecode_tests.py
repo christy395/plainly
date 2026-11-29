@@ -361,7 +361,7 @@ class CoreBytecodeRecordMilestoneTests(unittest.TestCase):
                   'say field(player, "name")\n'
                   'say set_field(player, "score", field(player, "score") plus 1)\n'
                   'say field(player, "score")\n')
-        expected = "Ada\n43\n"
+        expected = "Ada\n43\n43\n"
         self.assertEqual(core.run_source(source), expected)
         self.assertEqual(bytecode.run_source(source), expected)
         artifact = bytecode.loads(bytecode.dumps(bytecode.compile_source(source)))
