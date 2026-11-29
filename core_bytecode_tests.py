@@ -374,5 +374,34 @@ class CoreBytecodeRecordMilestoneTests(unittest.TestCase):
         with self.assertRaisesRegex(core.PlainlyCoreError, "no field"):
             bytecode.run_source(source)
 
+
+
+class CoreBytecodeRecordSafetyAndHelpersTests(unittest.TestCase):
+    def test_record_helpers_match_interpreter_and_vm(self):
+        source = ('let profile be record("name", "Ada", "score", 42)\n'
+                  'say join(keys(profile), ",")\n'
+                  'say values(profile)\n'
+                  'say has_field(profile, "score")\n'
+                  'say remove_field(profile, "score")\n'
+                  'say has_field(profile, "score")\n')
+        expected = "name,score\n[Ada, 42]\nyes\n42\nno\n"
+        self.assertEqual(core.run_source(source), expected)
+        self.assertEqual(bytecode.run_source(source), expected)
+
+    def test_record_cycle_is_rejected_by_both_backends(self):
+        source = ('let item be record("name", "Ada")\n'
+                  'say set_field(item, "self", item)\n')
+        with self.assertRaisesRegex(core.PlainlyCoreError, "cyclic value"):
+            core.run_source(source)
+        with self.assertRaisesRegex(core.PlainlyCoreError, "cyclic value"):
+            bytecode.run_source(source)
+
+    def test_large_record_constructor_compiles_and_executes(self):
+        args=[]
+        for i in range(32):
+            args.extend(['"field%d"' % i, str(i)])
+        source="let item be record("+", ".join(args)+")\nsay length(item)\n"
+        self.assertEqual(bytecode.run_source(source), "32\n")
+
 if __name__ == "__main__":
     unittest.main()
