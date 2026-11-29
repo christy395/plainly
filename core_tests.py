@@ -437,5 +437,36 @@ class CoreRecordMilestoneTests(unittest.TestCase):
         with self.assertRaisesRegex(core.PlainlyCoreError, "no field"):
             core.run_source('let item be record("id", 1)\nsay field(item, "missing")\n')
 
+
+
+class CoreRecordSafetyAndHelpersTests(unittest.TestCase):
+    def test_record_collection_helpers(self):
+        source = ('let profile be record("name", "Ada", "score", 42)\n'
+                  'say join(keys(profile), ",")\n'
+                  'say values(profile)\n'
+                  'say has_field(profile, "score")\n'
+                  'say remove_field(profile, "score")\n'
+                  'say has_field(profile, "score")\n')
+        self.assertEqual(core.run_source(source), "name,score\n[Ada, 42]\nyes\n42\nno\n")
+
+    def test_record_cycle_is_rejected(self):
+        source = ('let item be record("name", "Ada")\n'
+                  'say set_field(item, "self", item)\n')
+        with self.assertRaisesRegex(core.PlainlyCoreError, "cyclic value"):
+            core.run_source(source)
+
+    def test_record_constructor_accepts_32_pairs(self):
+        args=[]
+        for i in range(32):
+            args.extend(['"field%d"' % i, str(i)])
+        source="let item be record("+", ".join(args)+")\nsay length(item)\n"
+        self.assertEqual(core.run_source(source), "32\n")
+
+    def test_record_field_limit_is_enforced(self):
+        lines=["let item be record()"]
+        lines.extend('say set_field(item, "field%d", %d)' % (i, i) for i in range(33))
+        with self.assertRaisesRegex(core.PlainlyCoreError, "more than 32 fields"):
+            core.run_source("\n".join(lines)+"\n")
+
 if __name__ == "__main__":
     unittest.main()
