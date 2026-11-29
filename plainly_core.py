@@ -401,7 +401,7 @@ class Parser:
                     if len(type_tokens) != 1 or type_tokens[0].kind != "identifier":
                         raise PlainlyCoreError("use one type name after 'as'", line)
                     type_hint = type_tokens[0].value.lower()
-                    if type_hint not in ("number", "text", "boolean", "yesno", "list", "any"):
+                    if type_hint not in ("number", "text", "boolean", "yesno", "list", "record", "any"):
                         raise PlainlyCoreError("unknown variable type %r" % type_hint, line)
                     if type_hint == "yesno":
                         type_hint = "boolean"
@@ -510,7 +510,7 @@ class Parser:
                     return_type = signature_tail[1].value.lower()
                     if return_type == "yesno":
                         return_type = "boolean"
-                    if return_type not in ("number", "text", "boolean", "list", "any"):
+                    if return_type not in ("number", "text", "boolean", "list", "record", "any"):
                         raise PlainlyCoreError("unknown function return type", line)
                 segments = []
                 current = []
@@ -539,7 +539,7 @@ class Parser:
                     hint = segment[2].value.lower() if len(segment) == 3 else None
                     if hint == "yesno":
                         hint = "boolean"
-                    if hint is not None and hint not in ("number", "text", "boolean", "list", "any"):
+                    if hint is not None and hint not in ("number", "text", "boolean", "list", "record", "any"):
                         raise PlainlyCoreError("unknown function parameter type", line)
                     params.append(param)
                     parameter_types.append(hint)
