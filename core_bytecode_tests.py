@@ -359,7 +359,7 @@ class CoreBytecodeRecordMilestoneTests(unittest.TestCase):
     def test_records_match_ast_interpreter_and_bytecode(self):
         source = ('let player as record be record("name", "Ada", "score", 42)\n'
                   'say field(player, "name")\n'
-                  'set_field(player, "score", field(player, "score") plus 1)\n'
+                  'say set_field(player, "score", field(player, "score") plus 1)\n'
                   'say field(player, "score")\n')
         expected = "Ada\n43\n"
         self.assertEqual(core.run_source(source), expected)
