@@ -95,7 +95,7 @@ _RESERVED_NAME_WORDS = frozenset({
 _BUILTIN_FUNCTIONS = frozenset({
     "length", "at", "sqrt", "absolute", "largest", "smallest",
     "contains", "starts_with", "ends_with", "uppercase", "lowercase", "trim",
-    "split", "join", "round", "floor", "ceil",
+    "split", "join", "round", "floor", "ceil", "record", "field", "set_field",
 })
 
 
@@ -650,11 +650,47 @@ def _show(value):
         return str(int(value)) if value.is_integer() else "%.12g" % value
     if isinstance(value, list):
         return "[" + ", ".join(_show(item) for item in value) + "]"
+    if isinstance(value, dict):
+        return "{" + ", ".join(json.dumps(key, ensure_ascii=False) + ": " + _show(item)
+                               for key, item in sorted(value.items())) + "}"
     return str(value)
 
 
 def _is_number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _record_value(args, line):
+    if len(args) % 2 or len(args) > 64:
+        raise PlainlyCoreError("record needs up to 32 key/value pairs", line)
+    result = {}
+    for index in range(0, len(args), 2):
+        key = args[index]
+        if not isinstance(key, str) or not key or len(key) > 64:
+            raise PlainlyCoreError("record field names must be non-empty text up to 64 characters", line)
+        if key in result:
+            raise PlainlyCoreError("record contains duplicate field %r" % key, line)
+        result[key] = args[index + 1]
+    return result
+
+
+def _record_field(record, key, line):
+    if not isinstance(record, dict) or not isinstance(key, str):
+        raise PlainlyCoreError("field needs a record and a text field name", line)
+    if key not in record:
+        raise PlainlyCoreError("record has no field %r" % key, line)
+    return record[key]
+
+
+def _record_set_field(record, key, value, line):
+    if not isinstance(record, dict) or not isinstance(key, str):
+        raise PlainlyCoreError("set_field needs a record and a text field name", line)
+    if key not in record and len(record) >= 32:
+        raise PlainlyCoreError("record cannot contain more than 32 fields", line)
+    if not key or len(key) > 64:
+        raise PlainlyCoreError("record field names must be non-empty text up to 64 characters", line)
+    record[key] = value
+    return value
 
 
 class _ReturnSignal(Exception):
@@ -713,6 +749,13 @@ class Interpreter:
                 if len(current) > MAX_COLLECTION_ITEMS:
                     raise PlainlyCoreError("list contains too many items", line)
                 pending.extend(current)
+            elif isinstance(current, dict):
+                if len(current) > 32:
+                    raise PlainlyCoreError("record contains too many fields", line)
+                for key, item in current.items():
+                    if not isinstance(key, str) or not key or len(key) > 64:
+                        raise PlainlyCoreError("record contains an invalid field name", line)
+                    pending.extend((key, item))
             elif _is_number(current):
                 self.checked_number(current, line)
             elif not isinstance(current, bool):
@@ -739,7 +782,13 @@ class Interpreter:
             return self.checked_number(-self.checked_number(child, expr.line), expr.line)
         if kind == "call":
             args = [self.evaluate(item) for item in expr.children]
-            if value == "length" and len(args) == 1 and isinstance(args[0], (str, list)):
+            if value == "record":
+                return _record_value(args, expr.line)
+            if value == "field" and len(args) == 2:
+                return _record_field(args[0], args[1], expr.line)
+            if value == "set_field" and len(args) == 3:
+                return _record_set_field(args[0], args[1], args[2], expr.line)
+            if value == "length" and len(args) == 1 and isinstance(args[0], (str, list, dict)):
                 return len(args[0])
             if value == "at" and len(args) == 2 and isinstance(args[0], list):
                 index = self.checked_number(args[1], expr.line)
@@ -966,7 +1015,7 @@ class Interpreter:
 
 
 
-_TYPE_NAMES = frozenset(("number", "text", "boolean", "list", "any"))
+_TYPE_NAMES = frozenset(("number", "text", "boolean", "list", "record", "any"))
 
 
 def _runtime_type(value):
@@ -978,6 +1027,8 @@ def _runtime_type(value):
         return "text"
     if isinstance(value, list):
         return "list"
+    if isinstance(value, dict):
+        return "record"
     return "any"
 
 
@@ -1009,6 +1060,8 @@ def _infer_expression_type(expr, environment):
             return "text"
         if expr.value == "split":
             return "list"
+        if expr.value == "record":
+            return "record"
         return "any"
     if expr.kind == "binary":
         left = _infer_expression_type(expr.children[0], environment)
