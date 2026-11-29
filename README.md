@@ -96,7 +96,7 @@ plainly core-execute core_hello.core.pbc
 
 Read the exact grammar and current limits in [LANGUAGE_SPEC.md](LANGUAGE_SPEC.md). Review the independent core's trust boundaries in [CORE_THREAT_MODEL.md](CORE_THREAT_MODEL.md).
 
-**Important:** this is the beginning of the rebuild, not full feature parity. The older `run`, `check`, `build`, `native`, `compile`, and `execute` commands still use the 1.4 implementation. The independent core interpreter now supports user-defined functions with parameters, local variables, return values, forward references, and bounded recursion. The independent bytecode compiler/VM now supports user-defined functions and project-local source imports. The independent core now supports optional static variable types, typed function parameters and return values, structured try/catch for catchable runtime errors, and bounded mutable record values through record/field/set_field built-ins. Class declarations, property-dot syntax, a browser target, and a production web framework remain planned stages, not shipped features.
+**Important:** this is the beginning of the rebuild, not full feature parity. The older `run`, `check`, `build`, `native`, `compile`, and `execute` commands still use the 1.4 implementation. The independent core interpreter now supports user-defined functions with parameters, local variables, return values, forward references, and bounded recursion. The independent bytecode compiler/VM now supports user-defined functions and project-local source imports. The independent core now supports optional static variable types (including records), typed function parameters and return values, structured try/catch for catchable runtime errors, and bounded mutable record values through record/field/set_field/keys/values/has_field/remove_field built-ins. Class declarations, property-dot syntax, a browser target, and a production web framework remain planned stages, not shipped features.
 
 ## Installation
 
@@ -762,7 +762,8 @@ This release does not include Rust or Go compiler backends. The existing native 
 - [x] Add bounded, project-local source imports with cycle detection and project-root path checks.
 - [x] Add optional static variable types and a starter standard library to the independent core.
 - [x] Add typed function parameters and return values, plus structured try/catch handling, to both independent execution backends.
-- [ ] Complete records/classes, field access, flow-sensitive type checking, packages, and a versioned standard-library API.
+- [x] Add bounded mutable record values, field updates, field collection helpers, and cycle-safe rendering to both independent backends.
+- [ ] Add class declarations, property-dot syntax, flow-sensitive type checking, packages, and a versioned standard-library API.
 - [ ] Create a browser compilation target using WebAssembly, with Plainly-owned browser APIs and no user-authored JavaScript requirement.
 - [ ] Build Plainly's full frontend system for page structure, styling, browser events, accessibility, and component composition. The browser editor now has beginner starters, searchable lessons, and insertable syntax examples.
 - [ ] Add a backend and web application framework with HTTP routing, database drivers, authentication primitives, and safe secret handling.
