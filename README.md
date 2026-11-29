@@ -1,6 +1,8 @@
 # Plainly
 
-**A programming language that grows with the learner.**\n\nStart with everyday words. Learn one idea at a time. Build toward real programs without having to begin with punctuation-heavy syntax.
+**A programming language that grows with the learner.**
+
+Start with everyday words. Learn one idea at a time. Build toward real programs without having to begin with punctuation-heavy syntax.
 
 Plainly lets you write programs as instructions instead of traditional punctuation-heavy code. Its source files use the `.plain` extension.
 
