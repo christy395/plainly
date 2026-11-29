@@ -2,6 +2,8 @@
 
 ## Core 0.7 (beginner-first syntax)
 
+- Align the README security disclosure with SECURITY.md: no independent audit or certification is claimed; passing CI is not a security certification.
+
 - Add unquoted natural-English text values using the `the words` phrase in both the AST interpreter and bytecode VM.
 - Remove the experimental punctuation-based record property syntax from the independent core.
 - Add matching regression coverage for both execution backends.
