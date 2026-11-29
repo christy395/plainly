@@ -541,7 +541,9 @@ def parse_file(path, max_modules=128, max_depth=16, max_total_bytes=8 * MAX_SOUR
         if resolved in active:
             raise PlainlyCoreError("cyclic module import detected")
         if resolved in loaded:
-            return loaded[resolved]
+            # Modules execute only once per project, even when several modules
+            # import the same dependency.
+            return Program(())
         if len(loaded) >= max_modules:
             raise PlainlyCoreError("project imports too many modules")
         source = read_source_file(resolved)

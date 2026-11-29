@@ -22,6 +22,9 @@
 
 
 ## Unreleased
+- Correct the independent core compiler CLI to report bytecode format 2.
+- Make repeated imports load a module only once and test symlink-resolved project-root escapes.
+- Add binary round-trip coverage for compiled user-defined functions and file-based module compilation.
 - Advance the independent Plainly core to 0.3 with project-local module imports and bytecode VM support for user-defined and recursive functions.
 - Introduce bytecode format 2 while retaining loading support for existing format-1 programs.
 - Add module-loader checks for project-root escapes, import cycles, depth, module count, and aggregate source size.

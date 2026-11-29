@@ -291,6 +291,36 @@ class PlainlyCoreTests(unittest.TestCase):
             with self.assertRaisesRegex(core.PlainlyCoreError, "cyclic module"):
                 core.check_file(first)
 
+    def test_repeated_module_import_is_loaded_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            module = os.path.join(folder, "maths.plain")
+            entry = os.path.join(folder, "main.plain")
+            with open(module, "w", encoding="utf-8") as handle:
+                handle.write("define double(value) do\nreturn value times 2\nend define\n")
+            with open(entry, "w", encoding="utf-8") as handle:
+                handle.write('import "maths.plain"\nimport "maths.plain"\nsay double(21)\n')
+            self.assertEqual(core.run_file(entry), "42\n")
+
+    def test_module_symlink_cannot_escape_project(self):
+        if not hasattr(os, "symlink"):
+            self.skipTest("platform does not expose symbolic links")
+        with tempfile.TemporaryDirectory() as folder:
+            project = os.path.join(folder, "project")
+            os.mkdir(project)
+            outside = os.path.join(folder, "outside.plain")
+            entry = os.path.join(project, "main.plain")
+            link = os.path.join(project, "linked.plain")
+            with open(outside, "w", encoding="utf-8") as handle:
+                handle.write("say 1\n")
+            with open(entry, "w", encoding="utf-8") as handle:
+                handle.write('import "linked.plain"\n')
+            try:
+                os.symlink(outside, link)
+            except (OSError, NotImplementedError):
+                self.skipTest("symbolic link creation is unavailable")
+            with self.assertRaisesRegex(core.PlainlyCoreError, "escapes the project"):
+                core.check_file(entry)
+
 
 if __name__ == "__main__":
     unittest.main()

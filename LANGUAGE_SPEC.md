@@ -132,7 +132,7 @@ import "maths.plain"
 say double(21)
 ~~~
 
-The importer resolves paths relative to the importing file. Imports cannot escape the entry file's project directory; absolute paths, parent-directory segments, symlink-resolved escapes, cycles, excessive depth, excessive module count, and excessive combined source size are rejected. Imported statements are expanded into one program before execution or compilation. This is a simple source-module system, not a package registry or dynamic runtime loader.
+The importer resolves paths relative to the importing file. Imports cannot escape the entry file's project directory; absolute paths, parent-directory segments, symlink-resolved escapes, cycles, excessive depth, excessive module count, and excessive combined source size are rejected. Imported statements are expanded into one program before execution or compilation. Each canonical module is expanded only once per project, even when imported from more than one file. This is a simple source-module system, not a package registry or dynamic runtime loader.
 
 Records, nullable/maybe values, exception-handling blocks, asynchronous tasks, static type declarations, and a versioned public standard-library API are not implemented in the independent core yet.
 

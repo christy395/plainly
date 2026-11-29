@@ -193,6 +193,17 @@ say at(names, 3)
         with self.assertRaisesRegex(core.PlainlyCoreError, "expects 2 inputs"):
             bytecode.run_source(source)
 
+    def test_user_function_bytecode_binary_round_trip(self):
+        source = (
+            "define add(a, b) do\n"
+            "return a plus b\n"
+            "end define\n"
+            "say add(19, 23)\n"
+        )
+        compiled = bytecode.compile_source(source)
+        blob = bytecode.dumps(compiled)
+        self.assertEqual(bytecode.VirtualMachine().run(bytecode.loads(blob)), "42\n")
+
     def test_bytecode_module_imports_compile_from_project_file(self):
         with tempfile.TemporaryDirectory() as folder:
             module = os.path.join(folder, "maths.plain")
@@ -203,6 +214,9 @@ say at(names, 3)
                 handle.write('import "maths.plain"\nsay double(21)\n')
             compiled = bytecode.Compiler().compile(core.parse_file(entry))
             self.assertEqual(bytecode.VirtualMachine().run(compiled), "42\n")
+            artifact = os.path.join(folder, "main.core.pbc")
+            bytecode.compile_file(entry, artifact)
+            self.assertEqual(bytecode.run_file(artifact), "42\n")
 
 
     def test_legacy_format_one_bytecode_remains_loadable(self):
