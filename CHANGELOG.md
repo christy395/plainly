@@ -2,9 +2,11 @@
 
 ## Core 0.6 (independent core)
 
-- Add bounded mutable record values using record, field, and set_field built-ins.
-- Support nested records, field-count and key-length limits, runtime value accounting, and record-aware type annotations in both execution backends.
-- Document record construction, access, mutation, and current class/property syntax limitations.
+- Add bounded mutable record values using record, field, and set_field built-ins in both interpreter and bytecode VM.
+- Add keys, values, has_field, and remove_field helpers for record inspection and updates.
+- Reject cyclic record updates, bound record display depth, and allow record constructors up to 32 field pairs.
+- Support nested records, field-count and key-length limits, and record-aware variable/function type annotations.
+- Add cross-backend tests for record helpers, cycle rejection, and constructor limits; distinguish shipped record support from planned class syntax.
 
 ## Core 0.5 (independent core)
 
