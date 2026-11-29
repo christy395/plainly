@@ -73,7 +73,7 @@ Declarations currently use one program-wide variable environment. Declare loop v
 
 ## Values and expressions
 
-The core supports numbers, text, yes/no values, and lists. List values use square brackets and comma-separated expressions:
+The core supports numbers, text, yes/no values, lists, and mutable records. List values use square brackets and comma-separated expressions:
 
 ~~~plain
 let scores be [12, 18, 9]
@@ -115,6 +115,19 @@ The first core includes these built-in functions:
 - split(text, separator) returns a bounded list of text; the separator cannot be empty.
 - join(list, separator) joins a list containing only text values.
 - round(number), floor(number), and ceil(number) return whole-number results.
+- record(key, value, ...) creates a mutable record with up to 32 unique text field names.
+- field(record, key) reads a field and reports an error for a missing field.
+- set_field(record, key, value) updates or adds a field within the limit and returns the assigned value.
+- length(record) returns the number of fields in a record.
+
+~~~plain
+let player as record be record("name", "Ada", "score", 42)
+say field(player, "name")
+set_field(player, "score", field(player, "score") plus 1)
+say field(player, "score")
+~~~
+
+Records may be nested inside lists and other records. Field names are case-sensitive. Record keys and values count toward runtime value and text limits.
 
 ### User-defined functions (Core 0.2 interpreter)
 
@@ -170,7 +183,7 @@ say double(21)
 
 The importer resolves paths relative to the importing file. Imports cannot escape the entry file's project directory; absolute paths, parent-directory segments, symlink-resolved escapes, cycles, excessive depth, excessive module count, and excessive combined source size are rejected. Imported statements are expanded into one program before execution or compilation. Each canonical module is expanded only once per project, even when imported from more than one file. This is a simple source-module system, not a package registry or dynamic runtime loader.
 
-Record/class declarations, field access, nullable/maybe values, asynchronous tasks, and a versioned public standard-library API are not implemented in the independent core yet. The current checker handles explicit variable and function signatures but is not a complete generic or flow-sensitive type system.
+Class declarations, property-dot syntax, nullable/maybe values, asynchronous tasks, and a versioned public standard-library API are not implemented in the independent core yet. Records are currently created and accessed with the record, field, and set_field built-ins. The current checker handles explicit variable and function signatures but is not a complete generic or flow-sensitive type system.
 
 ## Current core limits
 
