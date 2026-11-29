@@ -74,6 +74,10 @@ class Compiler:
             for item in expr.children:
                 self.expression(item)
             self.emit("BUILD_LIST", len(expr.children), expr.line)
+        elif kind == "field":
+            self.expression(expr.children[0])
+            self.emit("CONST", value, expr.line)
+            self.emit("CALL", "field", 2, expr.line)
         elif kind == "unary":
             self.expression(expr.children[0])
             self.emit("UNARY", value, expr.line)
