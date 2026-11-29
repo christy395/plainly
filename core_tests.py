@@ -248,14 +248,14 @@ class PlainlyCoreTests(unittest.TestCase):
 
     def test_return_inside_nested_branch(self):
         source = (
-            "define absolute(value) do\n"
+            "define make_positive(value) do\n"
             "if value is less than 0 then\n"
             "return -value\n"
             "end if\n"
             "return value\n"
             "end define\n"
-            "say absolute(-7)\n"
-            "say absolute(7)\n"
+            "say make_positive(-7)\n"
+            "say make_positive(7)\n"
         )
         self.assertEqual(core.run_source(source), "7\n7\n")
 
