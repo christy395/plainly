@@ -22,6 +22,9 @@
 
 
 ## Unreleased
+- Advance the independent Plainly core to 0.3 with project-local module imports and bytecode VM support for user-defined and recursive functions.
+- Introduce bytecode format 2 while retaining loading support for existing format-1 programs.
+- Add module-loader checks for project-root escapes, import cycles, depth, module count, and aggregate source size.
 - Add top-level user-defined functions to the independent core interpreter, including parameters, local variables, return values, forward references, and a 64-level call-depth limit.
 - Add regression tests for function calls, local scope isolation, forward references, recursion limits, invalid returns, and argument counts.
 - Advance the independent core language specification to Core 0.2; bytecode compilation of user-defined functions remains planned.

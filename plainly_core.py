@@ -10,7 +10,7 @@ import math
 import re
 from dataclasses import dataclass
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 MAX_SOURCE_BYTES = 1024 * 1024
 MAX_LINE_LENGTH = 8192
 MAX_SOURCE_LINES = 100000
@@ -84,7 +84,7 @@ _RESERVED_NAME_WORDS = frozenset({
     "divided", "by", "less", "greater", "at", "most", "least",
     "be", "to", "then", "do", "otherwise", "end",
     "let", "set", "say", "show", "display", "print",
-    "if", "while", "repeat", "note", "define", "return",
+    "if", "while", "repeat", "note", "define", "return", "import",
 })
 
 _BUILTIN_FUNCTIONS = frozenset({
@@ -435,6 +435,19 @@ class Parser:
                     raise PlainlyCoreError("repeat block needs 'end repeat'", line)
                 self.pos += 1
                 result.append(Statement("repeat", None, count, tuple(body), (), line))
+            elif first == "import":
+                if depth != 0 or in_function:
+                    raise PlainlyCoreError("imports must be at the top level", line)
+                if len(tokens) != 2 or tokens[1].kind != "string":
+                    raise PlainlyCoreError('use: import "relative/module.plain"', line)
+                module_path = tokens[1].value
+                normalized_path = module_path.replace(chr(92), "/")
+                if (not module_path or len(module_path) > 240
+                        or module_path.startswith((chr(47), chr(92))) or "\x00" in module_path
+                        or any(part in ("", ".", "..") for part in normalized_path.split("/"))
+                        or not module_path.lower().endswith(".plain")):
+                    raise PlainlyCoreError("module path must be a relative .plain file inside the project", line)
+                result.append(Statement("import", module_path, None, (), (), line))
             elif first == "define":
                 if depth != 0 or in_function:
                     raise PlainlyCoreError("function definitions must be at the top level", line)
@@ -489,6 +502,74 @@ class Parser:
 
 def parse(source):
     return Parser(tokenize(source)).parse()
+
+
+def parse_file(path, max_modules=128, max_depth=16, max_total_bytes=8 * MAX_SOURCE_BYTES):
+    """Parse a .plain entry file and expand safe, project-local imports.
+
+    Imports are relative to the importing file and cannot escape the entry
+    file's directory. Files are UTF-8, bounded individually and in aggregate,
+    and module cycles are rejected. This is a source loader, not a sandbox.
+    """
+    import os
+
+    if (type(max_modules) is not int or not 1 <= max_modules <= 4096
+            or type(max_depth) is not int or not 0 <= max_depth <= 64
+            or type(max_total_bytes) is not int or not MAX_SOURCE_BYTES <= max_total_bytes <= 64 * MAX_SOURCE_BYTES):
+        raise PlainlyCoreError("invalid module-loader limits")
+    try:
+        root = os.path.realpath(os.path.dirname(os.path.abspath(path)))
+        entry = os.path.realpath(path)
+        if os.path.commonpath((root, entry)) != root:
+            raise PlainlyCoreError("entry file must be inside its project directory")
+    except (OSError, ValueError):
+        raise PlainlyCoreError("could not resolve the Plainly project directory") from None
+
+    active = set()
+    loaded = {}
+    total_bytes = [0]
+
+    def load(filename, depth):
+        if depth > max_depth:
+            raise PlainlyCoreError("module import depth limit exceeded")
+        try:
+            resolved = os.path.realpath(filename)
+            if os.path.commonpath((root, resolved)) != root:
+                raise PlainlyCoreError("module import escapes the project directory")
+        except (OSError, ValueError):
+            raise PlainlyCoreError("could not resolve imported module") from None
+        if resolved in active:
+            raise PlainlyCoreError("cyclic module import detected")
+        if resolved in loaded:
+            return loaded[resolved]
+        if len(loaded) >= max_modules:
+            raise PlainlyCoreError("project imports too many modules")
+        source = read_source_file(resolved)
+        total_bytes[0] += len(source.encode("utf-8"))
+        if total_bytes[0] > max_total_bytes:
+            raise PlainlyCoreError("combined module source exceeds the project limit")
+        active.add(resolved)
+        try:
+            parsed = parse(source)
+            expanded = []
+            for statement in parsed.statements:
+                if statement.kind != "import":
+                    expanded.append(statement)
+                    continue
+                relative = statement.value.replace(chr(92), "/")
+                if os.path.isabs(statement.value) or any(
+                    part in ("", ".", "..") for part in relative.split("/")
+                ):
+                    raise PlainlyCoreError("module path must stay inside the project", statement.line)
+                target = os.path.join(os.path.dirname(resolved), *relative.split("/"))
+                expanded.extend(load(target, depth + 1).statements)
+            result = Program(tuple(expanded))
+            loaded[resolved] = result
+            return result
+        finally:
+            active.remove(resolved)
+
+    return load(entry, 0)
 
 
 def _show(value):
@@ -793,14 +874,19 @@ def read_source_file(path):
         os.close(descriptor)
 
 def check_file(path):
-    return check_source(read_source_file(path))
+    return parse_file(path)
 
 
-def run_file(path):
-    return run_source(read_source_file(path))
+def run_file(path, max_steps=MAX_STEPS):
+    program = parse_file(path)
+    if isinstance(max_steps, bool) or not isinstance(max_steps, int) or not 1 <= max_steps <= MAX_STEPS:
+        raise PlainlyCoreError("execution budget must be an integer from 1 to %d" % MAX_STEPS)
+    output = []
+    Interpreter(output=output, max_steps=max_steps).execute_block(program.statements)
+    return "\n".join(output) + ("\n" if output else "")
 
 
 __all__ = [
     "VERSION", "PlainlyCoreError", "Program", "tokenize", "parse",
-    "check_source", "run_source", "read_source_file", "check_file", "run_file",
+    "check_source", "run_source", "read_source_file", "parse_file", "check_file", "run_file",
 ]

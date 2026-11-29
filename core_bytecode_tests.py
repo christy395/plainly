@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Regression tests for Plainly's independent core bytecode backend."""
 import hashlib
+import os
 import struct
+import tempfile
 import unittest
 
 import plainly_core as core
@@ -160,6 +162,56 @@ say at(names, 3)
         program = bytecode.compile_source("repeat 100000 times do\nend repeat\n")
         with self.assertRaisesRegex(core.PlainlyCoreError, "step limit"):
             bytecode.VirtualMachine(max_steps=30).run(program)
+
+    def test_user_defined_functions_compile_and_execute(self):
+        source = (
+            "define double(value) do\n"
+            "return value times 2\n"
+            "end define\n"
+            "define add(a, b) do\n"
+            "return a plus b\n"
+            "end define\n"
+            "say add(double(10), 22)\n"
+        )
+        self.assertEqual(bytecode.run_source(source), "42\n")
+
+    def test_recursive_function_works_in_bytecode(self):
+        source = (
+            "define factorial(n) do\n"
+            "if n is at most 1 then\n"
+            "return 1\n"
+            "end if\n"
+            "return n times factorial(n minus 1)\n"
+            "end define\n"
+            "say factorial(6)\n"
+        )
+        self.assertEqual(bytecode.run_source(source), "720\n")
+        self.assertEqual(bytecode.run_source(source), core.run_source(source))
+
+    def test_bytecode_function_argument_count_is_checked(self):
+        source = "define add(a, b) do\nreturn a plus b\nend define\nsay add(1)\n"
+        with self.assertRaisesRegex(core.PlainlyCoreError, "expects 2 inputs"):
+            bytecode.run_source(source)
+
+    def test_bytecode_module_imports_compile_from_project_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            module = os.path.join(folder, "maths.plain")
+            entry = os.path.join(folder, "main.plain")
+            with open(module, "w", encoding="utf-8") as handle:
+                handle.write("define double(value) do\nreturn value times 2\nend define\n")
+            with open(entry, "w", encoding="utf-8") as handle:
+                handle.write('import "maths.plain"\nsay double(21)\n')
+            compiled = bytecode.Compiler().compile(core.parse_file(entry))
+            self.assertEqual(bytecode.VirtualMachine().run(compiled), "42\n")
+
+
+    def test_legacy_format_one_bytecode_remains_loadable(self):
+        legacy = {
+            "format": 1,
+            "code": [["CONST", 42, 1], ["SAY", 1], ["HALT"]],
+        }
+        blob = bytecode.dumps(legacy)
+        self.assertEqual(bytecode.VirtualMachine().run(bytecode.loads(blob)), "42\n")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-# Plainly language specification — Core 0.2
+# Plainly language specification — Core 0.3
 
 This document specifies the independent Plainly core interpreter introduced in 1.5.0. It is a deliberately small foundation, not a claim that all planned Plainly features already exist.
 
@@ -121,9 +121,20 @@ end define
 say multiply(6, 7)
 ~~~
 
-Function declarations are registered before the main program executes. Function definitions must be at the top level; nested function definitions are rejected. `return` is only valid inside a function. The independent AST-to-bytecode compiler and VM do not yet support user-defined functions, so `core-compile` rejects programs containing them rather than silently changing their behavior.
+Function declarations are registered before the main program executes. Function definitions must be at the top level; nested function definitions are rejected. `return` is only valid inside a function. The AST-to-bytecode compiler and VM support the same user-defined function syntax, including recursion and a shared execution budget.
 
-Records, nullable/maybe values, modules, imports, exceptions, asynchronous tasks, and static type declarations are not implemented in this core yet.
+### Project-local modules (Core 0.3)
+
+A source file may import another `.plain` file with a top-level relative import:
+
+~~~plain
+import "maths.plain"
+say double(21)
+~~~
+
+The importer resolves paths relative to the importing file. Imports cannot escape the entry file's project directory; absolute paths, parent-directory segments, symlink-resolved escapes, cycles, excessive depth, excessive module count, and excessive combined source size are rejected. Imported statements are expanded into one program before execution or compilation. This is a simple source-module system, not a package registry or dynamic runtime loader.
+
+Records, nullable/maybe values, exception-handling blocks, asynchronous tasks, static type declarations, and a versioned public standard-library API are not implemented in the independent core yet.
 
 ## Current core limits
 
@@ -141,7 +152,7 @@ Records, nullable/maybe values, modules, imports, exceptions, asynchronous tasks
 | Declared variables | 10,000 |
 | Aggregate runtime values | 100,000 |
 | Numeric magnitude | 10^100 |
-| Function call depth | 64 |
+| Function call depth | 64 |\n| Imported modules | 128 per project |\n| Module import depth | 16 |\n| Combined imported source | 8 MiB |
 
 The runtime also validates caller-supplied execution budgets and safely opens source files with descriptor-based checks, strict UTF-8 decoding, bounded reads, and no-follow behavior where the operating system supports it. Limits are defense-in-depth against accidental resource exhaustion. They do not turn the interpreter into a secure sandbox.
 

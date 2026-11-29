@@ -259,6 +259,38 @@ class PlainlyCoreTests(unittest.TestCase):
         )
         self.assertEqual(core.run_source(source), "7\n7\n")
 
+    def test_imported_module_functions_run_from_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            module = os.path.join(folder, "maths.plain")
+            entry = os.path.join(folder, "main.plain")
+            with open(module, "w", encoding="utf-8") as handle:
+                handle.write("define double(value) do\nreturn value times 2\nend define\n")
+            with open(entry, "w", encoding="utf-8") as handle:
+                handle.write('import "maths.plain"\nsay double(21)\n')
+            self.assertEqual(core.run_file(entry), "42\n")
+            self.assertEqual(len(core.check_file(entry).statements), 2)
+
+    def test_module_import_rejects_parent_directory_escape(self):
+        with tempfile.TemporaryDirectory() as folder:
+            project = os.path.join(folder, "project")
+            os.mkdir(project)
+            entry = os.path.join(project, "main.plain")
+            with open(entry, "w", encoding="utf-8") as handle:
+                handle.write('import "../outside.plain"\n')
+            with self.assertRaisesRegex(core.PlainlyCoreError, "relative .plain file|inside the project"):
+                core.check_file(entry)
+
+    def test_module_import_cycle_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            first = os.path.join(folder, "first.plain")
+            second = os.path.join(folder, "second.plain")
+            with open(first, "w", encoding="utf-8") as handle:
+                handle.write('import "second.plain"\n')
+            with open(second, "w", encoding="utf-8") as handle:
+                handle.write('import "first.plain"\n')
+            with self.assertRaisesRegex(core.PlainlyCoreError, "cyclic module"):
+                core.check_file(first)
+
 
 if __name__ == "__main__":
     unittest.main()
