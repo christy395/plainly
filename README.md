@@ -1,6 +1,8 @@
 # Plainly
 
-**A programming language written in plain English.**
+**A programming language that grows with the learner.**
+
+Start with everyday words. Learn one idea at a time. Build toward real programs without having to begin with punctuation-heavy syntax.
 
 Plainly lets you write programs as instructions instead of traditional punctuation-heavy code. Its source files use the `.plain` extension.
 
@@ -8,15 +10,15 @@ Plainly lets you write programs as instructions instead of traditional punctuati
 let age be 15
 
 if age is at least 13 then
-say "You are a teenager"
+say the words You are a teenager end words
 otherwise
-say "You are not a teenager"
+say the words You are not a teenager end words
 end if
 ```
 
-<sub>Current version: **1.5.0** · License: MIT · Status: early public release · Enzonic Cloud security audit passed</sub>
+<sub>Current version: **1.5.0** · License: MIT · Status: early public release · Security review: not independently audited</sub>
 
-> **Security audit passed:** Plainly has passed the security audit conducted by Enzonic Cloud. Plainly is considered safe to use within its documented capabilities. This does not make every runtime mode an operating-system sandbox or remove the need for provider-side isolation when hosting untrusted users' programs. Review [SECURITY.md](SECURITY.md) and [HOSTING.md](HOSTING.md) before operating a public multi-user hosting service.
+> **Security notice:** Plainly has not been independently audited or certified. Passing automated tests does not prove that it is a secure sandbox. The legacy compatibility runtime executes generated Python, and the independent core still runs inside the host Python process. Do not use it to run untrusted multi-user programs without separate operating-system, container, or virtual-machine isolation. Review [SECURITY.md](SECURITY.md) and [HOSTING.md](HOSTING.md) before deployment.
 
 ---
 
@@ -44,6 +46,18 @@ end if
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
 
+## Learn Plainly from the beginning
+
+Plainly is being rebuilt to make programming approachable to complete beginners, including very young learners. Start with words and ideas before advanced programming concepts.
+
+~~~plain
+say the words Hello there
+let greeting be the words Welcome to Plainly
+say greeting
+~~~
+
+The text form does not need quotation marks or brackets. In the independent core, the words after \`the words\` become the text value until the line ends. This is the first beginner-friendly step, not yet a complete punctuation-free grammar.
+
 ## What Plainly can do
 
 The 1.5.0 repository includes the existing 1.4 language implementation and a new independent core preview:
@@ -68,17 +82,20 @@ The existing full-featured interpreter and browser editor do not support exactly
 
 Plainly 1.5.0 starts a separate implementation of the language from its foundations. The independent core includes its own tokenizer, parser, abstract syntax tree, and interpreter. Programs executed by this core are not translated into Python, JavaScript, or C.
 
-This first preview supports multi-word variable names, `say` / `show` / `display` / `print` output statements, numbers, text, yes/no values, lists, arithmetic, comparisons, boolean logic, conditions, while loops, repeat loops, and a small set of built-in functions, including safe one-based list access with `at(list, position)`. It includes explicit limits for source size, token count, nesting, variables, aggregate runtime values, text, collections, numeric magnitude, execution steps, and cumulative output. Source files are opened with bounded descriptor-based checks and no-follow behavior where supported. These are defense-in-depth controls, not a secure sandbox.
+This preview supports multi-word variable names, `say` / `show` / `display` / `print` output statements, numbers, text, yes/no values, lists, arithmetic, comparisons, boolean logic, conditions, while loops, repeat loops, built-in functions, and user-defined functions with parameters and return values. Function calls have a bounded depth of 64 and run in both the independent interpreter and bytecode VM. Safe project-local imports are available with `import "relative/module.plain"`; imports are bounded by project-root, cycle, depth, module-count, and aggregate-source checks. Safe one-based list access is available through `at(list, position)`. It includes explicit limits for source size, token count, nesting, variables, aggregate runtime values, text, collections, numeric magnitude, execution steps, and cumulative output. Source files are opened with bounded descriptor-based checks and no-follow behavior where supported. These are defense-in-depth controls, not a secure sandbox.
 
 Try it:
 
 ~~~plain
-let score be 10
-set score to score plus 5
-if score is at least 15 then
-say "Plainly is running its own interpreter"
+define calculate(price, quantity) do
+return price times quantity
+end define
+
+let total be calculate(12, 4)
+if total is at least 40 then
+say the words Plainly functions are working
 otherwise
-say "Try again"
+say the words Try again
 end if
 ~~~
 
@@ -93,7 +110,7 @@ plainly core-execute core_hello.core.pbc
 
 Read the exact grammar and current limits in [LANGUAGE_SPEC.md](LANGUAGE_SPEC.md). Review the independent core's trust boundaries in [CORE_THREAT_MODEL.md](CORE_THREAT_MODEL.md).
 
-**Important:** this is the beginning of the rebuild, not full feature parity. The older `run`, `check`, `build`, `native`, `compile`, and `execute` commands still use the 1.4 implementation. The independent core now has its own AST-to-bytecode compiler and bounded virtual machine through `core-compile` and `core-execute`. It does not yet have user-defined functions, records, modules, static type declarations, a browser target, or a production web framework. Those remain planned stages, not shipped features.
+**Important:** this is the beginning of the rebuild, not full feature parity. The older `run`, `check`, `build`, `native`, `compile`, and `execute` commands still use the 1.4 implementation. The independent core interpreter now supports user-defined functions with parameters, local variables, return values, forward references, and bounded recursion. The independent bytecode compiler/VM now supports user-defined functions and project-local source imports. The independent core now supports optional static variable types (including records), typed function parameters and return values, structured try/catch for catchable runtime errors, and bounded mutable record values through record/field/set_field/keys/values/has_field/remove_field built-ins. Class declarations, a browser target, and a production web framework remain planned stages, not shipped features. The independent core is still being rebuilt toward a simpler natural-English grammar.
 
 ## Installation
 
@@ -687,7 +704,7 @@ python3 plainly.py native speed.plain
 ./speed
 ```
 
-GitHub Actions runs the Python interpreter, bytecode, bot-mock, hosting adapter, browser, and native regression checks on pushes and pull requests. Bot integration tests use local mocks; they do not need real platform tokens. A passing CI run demonstrates only that these automated checks passed. Separately, Plainly has passed the Enzonic Cloud security audit.
+GitHub Actions runs the Python interpreter, bytecode, bot-mock, hosting adapter, browser, and native regression checks on pushes and pull requests. Bot integration tests use local mocks; they do not need real platform tokens. A passing CI run demonstrates only that these automated checks passed. No independent security audit or certification is claimed for this release.
 
 For provider deployment, see [HOSTING.md](HOSTING.md). For audit scope, known limitations, safe deployment requirements, and vulnerability reporting, see [SECURITY.md](SECURITY.md).
 
@@ -697,7 +714,7 @@ This release does not include Rust or Go compiler backends. The existing native 
 
 ## Known limitations
 
-- Plainly has passed the Enzonic Cloud security audit. The audit result does not mean every execution mode is an operating-system sandbox.
+- Plainly has not been independently audited or certified. Automated tests are regression checks, not proof of sandbox security.
 - The legacy compatibility interpreter executes compiler-generated Python with the permissions of its operating-system process. The independent core directly interprets its own AST but still runs inside the host Python process.
 - File permissions, memory selection, bot handlers, and website routes are process-level runtime state. Run each tenant in a separate process and private workspace.
 - Plainly does not impose general CPU, memory, process-count, disk, network, or wall-clock quotas. Hosting providers must enforce these outside the runtime.
@@ -706,17 +723,27 @@ This release does not include Rust or Go compiler backends. The existing native 
 - Bytecode v1 is a compute-only subset; it does not support files, memory, websites, or bots.
 - The provider process adapter has an in-memory registry and does not implement persistent job recovery, customer authentication, billing, or OS isolation. Its stop operation validates finite timeouts, and Discord Gateway sessions poll provider stop requests during receive waits.
 - The native compiler supports only a subset of the language and produces an executable with the privileges of the account running it.
-- The independent core is a preview and does not yet provide static type checking, functions, records, modules, compilation, browser execution, or full feature parity with the legacy language. Its documented resource limits are not a sandbox.
+- The independent core is a preview and does not yet provide full feature parity with the legacy language, browser execution, or a production web framework. It supports explicit variable and function types, project-local source imports, mutable records, and user-defined functions in both the AST interpreter and bytecode VM. It does not yet provide class declarations, property-dot syntax, complete flow-sensitive type checking, or a versioned public standard-library API. Its documented resource limits are not an operating-system sandbox.
 - The browser editor and legacy Python runtime support different language subsets. The browser editor is the portable option on modern phones and tablets; the Python CLI is for Python-capable desktop environments, and native Android/iOS packaging remains planned.
 
 ## Roadmap
+
+- [x] Add optional variable type annotations and static mismatch checks to the independent Core.
+- [x] Add starter text, list, and numeric helpers shared by the independent interpreter and bytecode VM.
+- [x] Add typed function parameters and return values with static diagnostics and runtime checks in both backends.
+- [x] Add structured try/catch handling for catchable runtime errors, with non-catchable execution-budget failures.
+- [x] Add bounded mutable record values, field access and updates, record helpers, and cross-backend regression tests.
+- [x] Add unquoted natural-English text values using the words phrase to the independent interpreter and bytecode VM.
+- [ ] Extend punctuation-free natural-English forms to variable changes, conditions, loops, lists, functions, and records in both backends.
+- [ ] Add beginner-friendly natural-English record field access, class declarations, flow-sensitive type checking, and a versioned, documented standard-library API.
+
 
 ### Available in 1.5.0
 
 - [x] Independent Plainly tokenizer, parser, AST, and interpreter preview that does not generate or execute Python, JavaScript, or C.
 - [x] Dedicated core commands, documented grammar, execution limits, and regression tests for malformed source, Unicode, arithmetic errors, and runaway loops.
 - [x] Keep the 1.4 language implementation available as a compatibility path while the independent core grows to feature parity.
-- [x] Versioned binary .pbc format and a dedicated bytecode VM for the supported compute subset.
+- [x] Versioned binary .pbc format (format 3) and a dedicated bytecode VM for the supported compute subset.
 - [x] Safe `at(list, position)` builtin for one-based list access, implemented consistently in both independent execution backends.
 - [x] Provider-controlled host, port, and Host-header allowlist for the small website server.
 - [x] Basic Discord and Telegram text-message bot integrations.
@@ -738,7 +765,7 @@ This release does not include Rust or Go compiler backends. The existing native 
 - [x] Add a regression test proving a rejected hard-link write leaves the linked target unchanged.
 - [x] Document the independent core's trust boundaries, current mitigations, and explicit security limitations in [CORE_THREAT_MODEL.md](CORE_THREAT_MODEL.md).
 - [x] Add deterministic seeded source-mutation and malformed-bytecode fuzz regression tests to the cross-platform CI matrix.
-- [x] Complete the Enzonic Cloud security audit; the audit was reported as passed.
+- [ ] Complete an independent security review and publish its scope and results. Automated CI tests are not a substitute for an audit.
 - [ ] Add long-running coverage-guided fuzzing and property-based parser tests.
 
 ### Planned work
@@ -747,7 +774,13 @@ This release does not include Rust or Go compiler backends. The existing native 
 - [x] Expose `core-compile` and `core-execute` commands for independent core bytecode.
 - [x] Add differential tests comparing independent interpreter and VM behavior, plus malformed/tampered bytecode and execution-budget tests.
 - [x] Add multi-word variable names (up to six words) and beginner-friendly `show` / `display` / `print` aliases to the independent core, with interpreter and bytecode regression coverage.
-- [ ] Add static type checking, functions, records, modules, packages, error handling, and a versioned standard library to the independent core.
+- [x] Add user-defined functions with parameters, local scopes, return values, forward references, and bounded recursion to the independent core interpreter.
+- [x] Add matching user-defined function support to the independent bytecode compiler and VM, with backwards loading for existing Core bytecode v1 files.
+- [x] Add bounded, project-local source imports with cycle detection and project-root path checks.
+- [x] Add optional static variable types and a starter standard library to the independent core.
+- [x] Add typed function parameters and return values, plus structured try/catch handling, to both independent execution backends.
+- [x] Add bounded mutable record values, field updates, field collection helpers, and cycle-safe rendering to both independent backends.
+- [ ] Add class declarations, property-dot syntax, flow-sensitive type checking, packages, and a versioned standard-library API.
 - [ ] Create a browser compilation target using WebAssembly, with Plainly-owned browser APIs and no user-authored JavaScript requirement.
 - [ ] Build Plainly's full frontend system for page structure, styling, browser events, accessibility, and component composition. The browser editor now has beginner starters, searchable lessons, and insertable syntax examples.
 - [ ] Add a backend and web application framework with HTTP routing, database drivers, authentication primitives, and safe secret handling.

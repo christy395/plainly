@@ -1862,7 +1862,7 @@ def main(argv):
             from plainly_core import PlainlyCoreError
             if argv[1] == "core-compile":
                 output = core_compile_file(argv[2])
-                print("Compiled %s to %s (independent Plainly core bytecode v1)." % (argv[2], output))
+                print("Compiled %s to %s (independent Plainly core bytecode v2)." % (argv[2], output))
             else:
                 sys.stdout.write(core_execute_file(argv[2]))
             return 0

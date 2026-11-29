@@ -76,3 +76,10 @@ A reader must reject unknown format versions and unknown instruction IDs. Existi
 Bytecode version 1 supports the feature subset listed in the README. Unsupported source-language features are rejected by the compiler. The bytecode VM does not load or execute Python source, native machine code, or operating-system commands.
 
 The SHA-256 field detects accidental damage and tampering; it is not a digital signature and does not prove who created a bytecode file. The VM's execution limit is a guard against accidental runaway programs, not a complete security sandbox.
+
+
+## Format 2
+
+Format 2 adds user-defined functions to the independent core bytecode. A compiled program contains a main instruction sequence and a bounded function table. Each function has a parameter list and its own instruction sequence, ending in a `RETURN` instruction. Calls use the `CALL_USER` opcode. The VM creates isolated local frames, shares the execution-step and output budgets across nested calls, validates aggregate active-frame values, and enforces the same maximum call depth as the AST interpreter.
+
+The loader continues to accept existing format-1 files. New compilation emits format 2. The checksum is an integrity check for accidental corruption, not a signature or proof that bytecode is trustworthy. Never execute another user's bytecode in a process that has access to secrets or unrestricted host resources.

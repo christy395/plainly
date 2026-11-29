@@ -1,5 +1,37 @@
 # Changelog
 
+## Core 0.7 (beginner-first syntax)
+
+- Align the README security disclosure with SECURITY.md: no independent audit or certification is claimed; passing CI is not a security certification.
+
+- Add unquoted natural-English text values using the `the words` phrase in both the AST interpreter and bytecode VM.
+- Remove the experimental punctuation-based record property syntax from the independent core.
+- Add matching regression coverage for both execution backends.
+
+## Core 0.6 (independent core)
+
+- Add bounded mutable record values using record, field, and set_field built-ins in both interpreter and bytecode VM.
+- Add keys, values, has_field, and remove_field helpers for record inspection and updates.
+- Reject cyclic record updates, bound record display depth, and allow record constructors up to 32 field pairs.
+- Support nested records, field-count and key-length limits, and record-aware variable/function type annotations.
+- Add cross-backend tests for record helpers, cycle rejection, and constructor limits; distinguish shipped record support from planned class syntax.
+
+## Core 0.5 (independent core)
+
+- Add typed function parameters and declared return types, with static checks for known return mismatches and runtime checks for dynamic arguments and results.
+- Add structured try/catch statements to the AST interpreter and bytecode VM; execution-budget failures remain non-catchable.
+- Bump the independent bytecode format to version 3 while retaining loaders for format 1 and 2 artifacts, including format-2 user-function calls.
+- Ensure catch variables are removed after handlers and VM repeat state is restored when an error is caught.
+- Fix the binary loader's accepted header versions so format-2 artifacts reach the backward-compatible validator.
+
+
+## Core 0.4 (independent core)
+
+- Add optional variable type annotations (`number`, `text`, `boolean`, `list`, and `any`) to the independent core.
+- Add static diagnostics for known type mismatches and runtime type enforcement for dynamically evaluated values in both the AST interpreter and bytecode VM.
+- Expand the independent standard library with bounded text/list helpers and numeric rounding functions, shared by both execution backends.
+
+
 ## 1.5.0
 
 - Start the independent Plainly core with its own tokenizer, parser, AST, and interpreter.
@@ -22,6 +54,16 @@
 
 
 ## Unreleased
+- Correct the independent core compiler CLI to report bytecode format 2.
+- Make repeated imports load a module only once and test symlink-resolved project-root escapes.
+- Add binary round-trip coverage for compiled user-defined functions and file-based module compilation.
+- Advance the independent Plainly core to 0.3 with project-local module imports and bytecode VM support for user-defined and recursive functions.
+- Introduce bytecode format 2 while retaining loading support for existing format-1 programs.
+- Add module-loader checks for project-root escapes, import cycles, depth, module count, and aggregate source size.
+- Add top-level user-defined functions to the independent core interpreter, including parameters, local variables, return values, forward references, and a 64-level call-depth limit.
+- Add regression tests for function calls, local scope isolation, forward references, recursion limits, invalid returns, and argument counts.
+- Advance the independent core language specification to Core 0.2; bytecode compilation of user-defined functions remains planned.
+
 
 - Make beginner editor helper setup tolerate lightweight DOM environments without optional selector APIs.
 - Correct the existing bytecode list-access test's expected newline characters.
