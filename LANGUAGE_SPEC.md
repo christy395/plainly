@@ -161,7 +161,7 @@ say multiply(6, 7)
 
 Supported function signature types are `number`, `text`, `boolean`, `list`, `record`, and `any`. Existing untyped signatures remain valid. Known return mismatches are rejected by the checker; argument and dynamically determined return values are checked at runtime in both the AST interpreter and bytecode VM. A typed function that finishes without returning a compatible value reports a type error.
 
-### Mutable records (Core 0.6)
+### Mutable records and property access (Core 0.6)
 
 Records are mutable key/value collections. Keys are text, are case-sensitive, and must be unique when constructing a record. A record can contain nested records and lists, subject to the runtime value, text, and collection limits.
 
