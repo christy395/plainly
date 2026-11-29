@@ -27,7 +27,7 @@ OPS = {
     "CALL_USER": 20, "RETURN": 21, "DECLARE_TYPED": 22,
 }
 _ALLOWED_BINARY = {"+", "-", "*", "/", "//", "%", "**", "==", "!=", "<", "<=", ">", ">="}
-_ALLOWED_CALLS = {"length", "at", "sqrt", "absolute", "largest", "smallest"}
+_ALLOWED_CALLS = {"length", "at", "sqrt", "absolute", "largest", "smallest", "contains", "starts_with", "ends_with", "uppercase", "lowercase", "trim", "split", "join", "round", "floor", "ceil"}
 
 
 class CoreBytecodeError(Exception):

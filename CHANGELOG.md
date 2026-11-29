@@ -4,6 +4,7 @@
 
 - Add optional variable type annotations (`number`, `text`, `boolean`, `list`, and `any`) to the independent core.
 - Add static diagnostics for known type mismatches and runtime type enforcement for dynamically evaluated values in both the AST interpreter and bytecode VM.
+- Expand the independent standard library with bounded text/list helpers and numeric rounding functions, shared by both execution backends.
 
 
 ## 1.5.0

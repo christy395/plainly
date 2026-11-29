@@ -109,6 +109,12 @@ The first core includes these built-in functions:
 - sqrt(number) returns the square root of a non-negative number.
 - absolute(number) returns the absolute value.
 - largest(list) and smallest(list) accept non-empty lists of numbers.
+- contains(container, value) checks for a substring or list item.
+- starts_with(text, prefix) and ends_with(text, suffix) return yes/no.
+- uppercase(text), lowercase(text), and trim(text) return transformed text.
+- split(text, separator) returns a bounded list of text; the separator cannot be empty.
+- join(list, separator) joins a list containing only text values.
+- round(number), floor(number), and ceil(number) return whole-number results.
 
 ### User-defined functions (Core 0.2 interpreter)
 

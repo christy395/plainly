@@ -10,6 +10,25 @@ class PlainlyCoreTests(unittest.TestCase):
         source = 'let value be 10\nset value to "ten"\nsay value\n'
         self.assertEqual(core.run_source(source), "ten\n")
 
+    def test_standard_library_text_and_list_helpers(self):
+        source = (
+            'say uppercase("plainly")\n'
+            'say lowercase("HELLO")\n'
+            'say trim("  hello  ")\n'
+            'say contains("plainly language", "language")\n'
+            'say starts_with("plainly", "plain")\n'
+            'say ends_with("plainly", "ly")\n'
+            'say join(split("red,green,blue", ","), " | ")\n'
+        )
+        self.assertEqual(core.run_source(source), "PLAINLY\nhello\nhello\nyes\nyes\nyes\nred | green | blue\n")
+
+    def test_standard_library_numeric_helpers(self):
+        self.assertEqual(core.run_source("say round(2.6)\nsay floor(2.9)\nsay ceil(2.1)\n"), "3\n2\n3\n")
+
+    def test_split_rejects_empty_separator(self):
+        with self.assertRaisesRegex(core.PlainlyCoreError, "separator cannot be empty"):
+            core.run_source('say split("abc", "")\n')
+
     def test_typed_variables_accept_matching_values(self):
         source = 'let score as number be 10\nset score to score plus 5\nsay score\n'
         self.assertEqual(core.run_source(source), "15\n")

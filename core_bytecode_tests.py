@@ -15,6 +15,24 @@ class CoreBytecodeTests(unittest.TestCase):
         self.assertEqual(core.run_source(source), expected)
         self.assertEqual(bytecode.run_source(source), expected)
 
+    def test_standard_library_helpers_match_interpreter(self):
+        source = (
+            'say uppercase("plainly")\n'
+            'say lowercase("HELLO")\n'
+            'say trim("  hello  ")\n'
+            'say contains("plainly language", "language")\n'
+            'say starts_with("plainly", "plain")\n'
+            'say ends_with("plainly", "ly")\n'
+            'say join(split("red,green,blue", ","), " | ")\n'
+            'say round(2.6)\nsay floor(2.9)\nsay ceil(2.1)\n'
+        )
+        expected = "PLAINLY\nhello\nhello\nyes\nyes\nyes\nred | green | blue\n3\n2\n3\n"
+        self.assertBothBackends(source, expected)
+
+    def test_bytecode_split_rejects_empty_separator(self):
+        with self.assertRaisesRegex(core.PlainlyCoreError, "separator cannot be empty"):
+            bytecode.run_source('say split("abc", "")\n')
+
     def test_typed_variables_work_in_both_backends(self):
         source = 'let score as number be 10\nset score to score plus 5\nsay score\n'
         self.assertBothBackends(source, "15\n")

@@ -889,7 +889,7 @@ def _infer_expression_type(expr, environment):
     if expr.kind == "unary":
         return "boolean" if expr.value == "not" else "number"
     if expr.kind == "call":
-        if expr.value in ("length", "sqrt", "absolute", "largest", "smallest"):
+        if expr.value in ("length", "sqrt", "absolute", "largest", "smallest", "round", "floor", "ceil"):
             return "number"
         if expr.value in ("contains", "starts_with", "ends_with"):
             return "boolean"
