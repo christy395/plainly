@@ -10,7 +10,7 @@ import math
 import re
 from dataclasses import dataclass
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 MAX_SOURCE_BYTES = 1024 * 1024
 MAX_LINE_LENGTH = 8192
 MAX_SOURCE_LINES = 100000

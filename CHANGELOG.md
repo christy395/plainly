@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## Core 0.4 (independent core)
 
 - Add optional variable type annotations (`number`, `text`, `boolean`, `list`, and `any`) to the independent core.
 - Add static diagnostics for known type mismatches and runtime type enforcement for dynamically evaluated values in both the AST interpreter and bytecode VM.

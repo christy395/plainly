@@ -1,4 +1,4 @@
-# Plainly language specification — Core 0.3
+# Plainly language specification — Core 0.4
 
 This document specifies the independent Plainly core interpreter introduced in 1.5.0. It is a deliberately small foundation, not a claim that all planned Plainly features already exist.
 
