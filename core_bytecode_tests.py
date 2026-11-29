@@ -376,6 +376,18 @@ class CoreBytecodeRecordMilestoneTests(unittest.TestCase):
 
 
 
+    def test_record_dot_property_access_matches_backends(self):
+        source = ('let player be record("name", "Ada", "score", 42)\\n'
+                  'say player.name\\n'
+                  'say player.score plus 1\\n')
+        self.assertBothBackends(source, "Ada\\n43\\n")
+
+    def test_record_dot_property_missing_field_matches_backends(self):
+        source = 'let player be record("name", "Ada")\\nsay player.score\\n'
+        for runner in (core.run_source, bytecode.run_source):
+            with self.assertRaisesRegex(core.PlainlyCoreError, "record has no field"):
+                runner(source)
+
 class CoreBytecodeRecordSafetyAndHelpersTests(unittest.TestCase):
     def test_record_helpers_match_interpreter_and_vm(self):
         source = ('let profile be record("name", "Ada", "score", 42)\n'
