@@ -32,7 +32,7 @@ _TOKEN = re.compile(
     r'\s*(?:(?P<number>(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+))'
     r'|(?P<string>"(?:\\.|[^"\\])*")'
     r'|(?P<identifier>[A-Za-z_][A-Za-z0-9_]*)'
-    r'|(?P<operator>==|!=|<=|>=|\*\*|//|[()+\-*/%<>=,\[\]]))'
+    r'|(?P<operator>==|!=|<=|>=|\*\*|//|[.()+\-*/%<>=,\[\]]))'
 )
 
 
@@ -325,6 +325,13 @@ class ExpressionParser:
             raise PlainlyCoreError("expected a number, text, yes/no value, name, or '('", token.line)
 
         while True:
+            # Record property access binds more tightly than every binary operator.
+            if self.accept("."):
+                field_token = self.take()
+                if field_token is None or field_token.kind != "identifier":
+                    raise PlainlyCoreError("expected a record field name after '.'", token.line)
+                left = Expr("field", field_token.value, (left,), field_token.line)
+                continue
             op, consumed = self.operator()
             if op is None:
                 break
@@ -828,6 +835,8 @@ class Interpreter:
             return self.variables[value]
         if kind == "list":
             return [self.evaluate(item) for item in expr.children]
+        if kind == "field":
+            return _record_field(self.evaluate(expr.children[0]), value, expr.line)
         if kind == "unary":
             child = self.evaluate(expr.children[0])
             if value == "not":
