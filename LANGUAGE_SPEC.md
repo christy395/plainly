@@ -1,4 +1,4 @@
-# Plainly language specification — Core 0.5
+# Plainly language specification — Core 0.6
 
 This document specifies the independent Plainly core interpreter introduced in 1.5.0. It is a deliberately small foundation, not a claim that all planned Plainly features already exist.
 
@@ -19,7 +19,7 @@ Names use ASCII letters, digits, and underscores, and must begin with a letter o
 
 ## Statements
 
-Variables may declare an optional type: `let score as number be 10`. Supported types are `number`, `text`, `boolean` (yes/no), `list`, and `any`. The independent checker rejects mismatches it can determine before execution; values whose types are unknown until runtime are checked when assigned. Untyped declarations retain dynamic behavior.
+Variables may declare an optional type: `let score as number be 10`. Supported types are `number`, `text`, `boolean` (yes/no), `list`, `record`, and `any`. The independent checker rejects mismatches it can determine before execution; values whose types are unknown until runtime are checked when assigned. Untyped declarations retain dynamic behavior.
 
 Declare a value once:
 
@@ -104,7 +104,7 @@ Parentheses group expressions. The and and or operators short-circuit. Condition
 
 The first core includes these built-in functions:
 
-- length(value) accepts text or a list.
+- length(value) accepts text, a list, or a record.
 - at(list, position) returns a list item using a one-based whole-number position and reports an error when the position is invalid.
 - sqrt(number) returns the square root of a non-negative number.
 - absolute(number) returns the absolute value.
@@ -119,6 +119,9 @@ The first core includes these built-in functions:
 - field(record, key) reads a field and reports an error for a missing field.
 - set_field(record, key, value) updates or adds a field within the limit and returns the assigned value.
 - length(record) returns the number of fields in a record.
+- keys(record) returns field names in insertion order; values(record) returns matching field values.
+- has_field(record, key) checks whether a field exists; remove_field(record, key) removes and returns an existing field.
+- Record updates reject cyclic references, and record rendering has a nesting-depth limit.
 
 ~~~plain
 let player as record be record("name", "Ada", "score", 42)
@@ -156,7 +159,7 @@ end define
 say multiply(6, 7)
 ~~~
 
-Supported function signature types are `number`, `text`, `boolean`, `list`, and `any`. Existing untyped signatures remain valid. Known return mismatches are rejected by the checker; argument and dynamically determined return values are checked at runtime in both the AST interpreter and bytecode VM. A typed function that finishes without returning a compatible value reports a type error.
+Supported function signature types are `number`, `text`, `boolean`, `list`, `record`, and `any`. Existing untyped signatures remain valid. Known return mismatches are rejected by the checker; argument and dynamically determined return values are checked at runtime in both the AST interpreter and bytecode VM. A typed function that finishes without returning a compatible value reports a type error.
 
 ### Structured error handling (Core 0.5)
 
