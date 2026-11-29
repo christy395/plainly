@@ -353,5 +353,26 @@ say at(names, 3)
         )
         self.assertEqual(bytecode.run_source(source), "caught\nafter\n")
 
+
+
+class CoreBytecodeRecordMilestoneTests(unittest.TestCase):
+    def test_records_match_ast_interpreter_and_bytecode(self):
+        source = ('let player as record be record("name", "Ada", "score", 42)\n'
+                  'say field(player, "name")\n'
+                  'set_field(player, "score", field(player, "score") plus 1)\n'
+                  'say field(player, "score")\n')
+        expected = "Ada\n43\n"
+        self.assertEqual(core.run_source(source), expected)
+        self.assertEqual(bytecode.run_source(source), expected)
+        artifact = bytecode.loads(bytecode.dumps(bytecode.compile_source(source)))
+        self.assertEqual(bytecode.VirtualMachine().run(artifact), expected)
+
+    def test_record_field_errors_match_backends(self):
+        source = 'let item be record("id", 1)\nsay field(item, "missing")\n'
+        with self.assertRaisesRegex(core.PlainlyCoreError, "no field"):
+            core.run_source(source)
+        with self.assertRaisesRegex(core.PlainlyCoreError, "no field"):
+            bytecode.run_source(source)
+
 if __name__ == "__main__":
     unittest.main()
