@@ -714,9 +714,10 @@ This release does not include Rust or Go compiler backends. The existing native 
 
 ## Roadmap
 
-- [x] Add explicit variable type annotations and static mismatch checks to the independent Core.
+- [x] Add optional variable type annotations and static mismatch checks to the independent Core.
+- [x] Add starter text, list, and numeric helpers shared by the independent interpreter and bytecode VM.
 - [ ] Add record types, field access, and typed function parameters/returns.
-- [ ] Add structured error handling and a documented standard library.
+- [ ] Add structured error handling and a versioned, documented standard-library API.
 
 
 ### Available in 1.5.0
@@ -758,7 +759,7 @@ This release does not include Rust or Go compiler backends. The existing native 
 - [x] Add user-defined functions with parameters, local scopes, return values, forward references, and bounded recursion to the independent core interpreter.
 - [x] Add matching user-defined function support to the independent bytecode compiler and VM, with backwards loading for existing Core bytecode v1 files.
 - [x] Add bounded, project-local source imports with cycle detection and project-root path checks.
-- [ ] Add static type checking, records, modules, packages, error handling, and a versioned standard library to the independent core.
+- [x] Add optional static variable types and a starter standard library to the independent core.\n- [ ] Complete flow-sensitive type checking, records/classes, typed function parameters/returns, structured error handling, packages, and a versioned standard-library API.
 - [ ] Create a browser compilation target using WebAssembly, with Plainly-owned browser APIs and no user-authored JavaScript requirement.
 - [ ] Build Plainly's full frontend system for page structure, styling, browser events, accessibility, and component composition. The browser editor now has beginner starters, searchable lessons, and insertable syntax examples.
 - [ ] Add a backend and web application framework with HTTP routing, database drivers, authentication primitives, and safe secret handling.
