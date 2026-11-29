@@ -10,15 +10,15 @@ Plainly lets you write programs as instructions instead of traditional punctuati
 let age be 15
 
 if age is at least 13 then
-say "You are a teenager"
+say the words You are a teenager end words
 otherwise
-say "You are not a teenager"
+say the words You are not a teenager end words
 end if
 ```
 
-<sub>Current version: **1.5.0** · License: MIT · Status: early public release · Enzonic Cloud security audit passed</sub>
+<sub>Current version: **1.5.0** · License: MIT · Status: early public release · Security review: not independently audited</sub>
 
-> **Security audit passed:** Plainly has passed the security audit conducted by Enzonic Cloud. Plainly is considered safe to use within its documented capabilities. This does not make every runtime mode an operating-system sandbox or remove the need for provider-side isolation when hosting untrusted users' programs. Review [SECURITY.md](SECURITY.md) and [HOSTING.md](HOSTING.md) before operating a public multi-user hosting service.
+> **Security notice:** Plainly has not been independently audited or certified. Passing automated tests does not prove that it is a secure sandbox. The legacy compatibility runtime executes generated Python, and the independent core still runs inside the host Python process. Do not use it to run untrusted multi-user programs without separate operating-system, container, or virtual-machine isolation. Review [SECURITY.md](SECURITY.md) and [HOSTING.md](HOSTING.md) before deployment.
 
 ---
 
@@ -52,11 +52,11 @@ Plainly is being rebuilt to make programming approachable to complete beginners,
 
 ~~~plain
 say the words Hello there
-let my name be the words Ada
-say my name
+let greeting be the words Welcome to Plainly
+say greeting
 ~~~
 
-The beginner text form does not require quotation marks. The language is still under active development, so this is an early learning-friendly step rather than a claim that every advanced feature already uses punctuation-free syntax.
+The text form does not need quotation marks or brackets. In the independent core, the words after \`the words\` become the text value until the line ends. This is the first beginner-friendly step, not yet a complete punctuation-free grammar.
 
 ## What Plainly can do
 
@@ -93,9 +93,9 @@ end define
 
 let total be calculate(12, 4)
 if total is at least 40 then
-say "Plainly functions are working"
+say the words Plainly functions are working
 otherwise
-say "Try again"
+say the words Try again
 end if
 ~~~
 
@@ -704,7 +704,7 @@ python3 plainly.py native speed.plain
 ./speed
 ```
 
-GitHub Actions runs the Python interpreter, bytecode, bot-mock, hosting adapter, browser, and native regression checks on pushes and pull requests. Bot integration tests use local mocks; they do not need real platform tokens. A passing CI run demonstrates only that these automated checks passed. Separately, Plainly has passed the Enzonic Cloud security audit.
+GitHub Actions runs the Python interpreter, bytecode, bot-mock, hosting adapter, browser, and native regression checks on pushes and pull requests. Bot integration tests use local mocks; they do not need real platform tokens. A passing CI run demonstrates only that these automated checks passed. No independent security audit or certification is claimed for this release.
 
 For provider deployment, see [HOSTING.md](HOSTING.md). For audit scope, known limitations, safe deployment requirements, and vulnerability reporting, see [SECURITY.md](SECURITY.md).
 
@@ -714,7 +714,7 @@ This release does not include Rust or Go compiler backends. The existing native 
 
 ## Known limitations
 
-- Plainly has passed the Enzonic Cloud security audit. The audit result does not mean every execution mode is an operating-system sandbox.
+- Plainly has not been independently audited or certified. Automated tests are regression checks, not proof of sandbox security.
 - The legacy compatibility interpreter executes compiler-generated Python with the permissions of its operating-system process. The independent core directly interprets its own AST but still runs inside the host Python process.
 - File permissions, memory selection, bot handlers, and website routes are process-level runtime state. Run each tenant in a separate process and private workspace.
 - Plainly does not impose general CPU, memory, process-count, disk, network, or wall-clock quotas. Hosting providers must enforce these outside the runtime.
@@ -733,6 +733,8 @@ This release does not include Rust or Go compiler backends. The existing native 
 - [x] Add typed function parameters and return values with static diagnostics and runtime checks in both backends.
 - [x] Add structured try/catch handling for catchable runtime errors, with non-catchable execution-budget failures.
 - [x] Add bounded mutable record values, field access and updates, record helpers, and cross-backend regression tests.
+- [x] Add unquoted natural-English text values using the words phrase to the independent interpreter and bytecode VM.
+- [ ] Extend punctuation-free natural-English forms to variable changes, conditions, loops, lists, functions, and records in both backends.
 - [ ] Add beginner-friendly natural-English record field access, class declarations, flow-sensitive type checking, and a versioned, documented standard-library API.
 
 
@@ -763,7 +765,7 @@ This release does not include Rust or Go compiler backends. The existing native 
 - [x] Add a regression test proving a rejected hard-link write leaves the linked target unchanged.
 - [x] Document the independent core's trust boundaries, current mitigations, and explicit security limitations in [CORE_THREAT_MODEL.md](CORE_THREAT_MODEL.md).
 - [x] Add deterministic seeded source-mutation and malformed-bytecode fuzz regression tests to the cross-platform CI matrix.
-- [x] Complete the Enzonic Cloud security audit; the audit was reported as passed.
+- [ ] Complete an independent security review and publish its scope and results. Automated CI tests are not a substitute for an audit.
 - [ ] Add long-running coverage-guided fuzzing and property-based parser tests.
 
 ### Planned work
