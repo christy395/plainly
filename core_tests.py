@@ -421,7 +421,7 @@ class CoreRecordMilestoneTests(unittest.TestCase):
     def test_record_create_read_and_mutate(self):
         source = ('let player as record be record("name", "Ada", "score", 42)\n'
                   'say field(player, "name")\n'
-                  'set_field(player, "score", field(player, "score") plus 1)\n'
+                  'say set_field(player, "score", field(player, "score") plus 1)\n'
                   'say field(player, "score")\n')
         self.assertEqual(core.run_source(source), "Ada\n43\n")
 
