@@ -1,0 +1,24 @@
+note Krew Bot slash-command starter
+note Set PLAINLY_SECRET_DISCORD_TOKEN in your host secrets
+note Install the optional Discord dependency with pip install ".[bots]"
+
+allow running a Discord bot
+
+when someone uses the Discord command ping do
+reply with the words Pong! Krew Bot is online.
+end when
+
+when someone uses the Discord command help do
+reply with the words Krew Bot commands: /ping /help /say /about
+end when
+
+when someone uses the Discord command say with the text option called message do
+let response be the command option message
+reply with response
+end when
+
+when someone uses the Discord command about do
+reply with the words Krew Bot is powered by Plainly slash commands.
+end when
+
+start the Discord bot
