@@ -55,13 +55,37 @@ class TelegramMock:
 
 
 class DiscordMock:
-    def __init__(self, rest_port, gw_port, token="TESTTOKEN"):
+    def __init__(self, rest_port, gw_port, token="TESTTOKEN", interaction=None):
         self.posts, self.identify, self.heartbeats = [], [], 0
+        self.commands = []
+        self.interaction = interaction
         outer = self
 
         class H(BaseHTTPRequestHandler):
             def log_message(self, *a):
                 pass
+
+            def _json(self, obj):
+                data = json.dumps(obj).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self):
+                if self.path == "/oauth2/applications/@me":
+                    outer.app_auth = self.headers.get("Authorization")
+                    return self._json({"id": "123456789"})
+                self.send_error(404)
+
+            def do_PUT(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                outer.commands[:] = body
+                outer.command_auth = self.headers.get("Authorization")
+                return self._json([
+                    {"id": str(1000 + i), **item} for i, item in enumerate(body)
+                ])
 
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -125,6 +149,9 @@ class DiscordMock:
                                                        ({"id": "42", "username": "Me"}, False))):
                         self._send(conn, {"op": 0, "t": "MESSAGE_CREATE", "s": 2 + i,
                                           "d": {"content": "hello", "channel_id": "999", "author": author}})
+                    if outer.interaction is not None:
+                        self._send(conn, {"op": 0, "t": "INTERACTION_CREATE", "s": 5,
+                                          "d": outer.interaction})
                 elif ev["op"] == 1:
                     self.heartbeats += 1
                     self._send(conn, {"op": 11})
