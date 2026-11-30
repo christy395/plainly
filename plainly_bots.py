@@ -113,7 +113,7 @@ def _discord_request(api, token, channel_id, text):
         "%s/channels/%s/messages" % (api.rstrip("/"), channel_id),
         {"content": str(text), "allowed_mentions": {"parse": []}},
         headers={"Authorization": "Bot " + token,
-                 "User-Agent": "DiscordBot (https://github.com/christy395/plainly, 1.3.0)"},
+                 "User-Agent": "DiscordBot (https://github.com/christy395/plainly, 1.6.0)"},
     )
 
 
