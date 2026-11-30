@@ -149,9 +149,9 @@ class DiscordMock:
                                                        ({"id": "42", "username": "Me"}, False))):
                         self._send(conn, {"op": 0, "t": "MESSAGE_CREATE", "s": 2 + i,
                                           "d": {"content": "hello", "channel_id": "999", "author": author}})
-                    if outer.interaction is not None:
+                    if self.interaction is not None:
                         self._send(conn, {"op": 0, "t": "INTERACTION_CREATE", "s": 5,
-                                          "d": outer.interaction})
+                                          "d": self.interaction})
                 elif ev["op"] == 1:
                     self.heartbeats += 1
                     self._send(conn, {"op": 11})
