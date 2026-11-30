@@ -345,7 +345,7 @@ def _bot_option(name):
 def _bot_reply(value):
     reply = getattr(_BOT_LOCAL, "reply", None)
     if reply is None:
-        raise PlainlyRuntimeError("'reply with' only works while handling a bot message")
+        raise PlainlyRuntimeError("'reply with' only works while handling a bot event")
     reply(_show(value))
 
 
@@ -663,6 +663,7 @@ class Compiler:
         self.bot_context = None
         self.bot_handler_kind = None
         self.bot_option_type = None
+        self.bot_option_name = None
         self.bot_permissions = set()
         self.bot_handlers = {}
         self.bot_commands = {}
@@ -1156,6 +1157,7 @@ class Compiler:
                 self.bot_context = None
                 self.bot_handler_kind = None
                 self.bot_option_type = None
+                self.bot_option_name = None
             elif b.get("bot_command_platform"):
                 self.emit("_set_bot_command(%r, %r, %r, %r, %s)" % (
                     b["bot_command_platform"], b["bot_command_name"],
@@ -1163,6 +1165,7 @@ class Compiler:
                 self.bot_context = None
                 self.bot_handler_kind = None
                 self.bot_option_type = None
+                self.bot_option_name = None
             else:
                 self.emit("_route(%r, %s)" % (b["path"], b["py"]))
                 self.route = False
@@ -1249,6 +1252,8 @@ class Compiler:
                 raise self.err("a Discord command name must be 1 to 32 letters, numbers, hyphens, or underscores")
             if command_name in self.bot_commands:
                 raise self.err("this program already has a Discord slash command named %s" % command_name)
+            if len(self.bot_commands) >= 100:
+                raise self.err("Discord allows up to 100 global slash commands per application")
             option_name = None
             option_type = None
             if self.match("with", "the"):
@@ -1276,6 +1281,7 @@ class Compiler:
             self.bot_context = "discord"
             self.bot_handler_kind = "command"
             self.bot_option_type = option_type
+            self.bot_option_name = option_name
             return
 
         platform = None
@@ -1646,6 +1652,8 @@ class Compiler:
             option_name = self.take().lower()
             if not re.fullmatch(r"[a-z0-9_-]{1,32}", option_name):
                 raise self.err("a Discord option name must be 1 to 32 letters, numbers, hyphens, or underscores")
+            if not self.bot_option_name or option_name != self.bot_option_name:
+                raise self.err("this slash command declared a different option name")
             option_result_type = {"text": "text", "number": "number",
                                   "integer": "number", "boolean": "truth"}.get(self.bot_option_type)
             return "_bot_option(%r)" % option_name, option_result_type or "text"
