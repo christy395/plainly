@@ -311,7 +311,7 @@ def _set_bot_command(platform, name, option_name, option_type, handler):
     """Register one slash-command handler compiled from a Plainly when block."""
     if platform != "discord":
         raise PlainlyRuntimeError("slash commands are currently supported for Discord only")
-    if not re.fullmatch(r"[a-z0-9_-]{1,32}", str(name)):
+    if not re.fullmatch(r"[a-z0-9-]{1,32}", str(name)):
         raise PlainlyRuntimeError("the Discord slash command name is invalid")
     commands = _BOT_COMMAND_HANDLERS.setdefault(platform, {})
     if name in commands:
@@ -1248,8 +1248,8 @@ class Compiler:
             if "discord" not in self.bot_permissions:
                 raise self.err("ask permission first with 'allow running a Discord bot'")
             command_name = self.take().lower()
-            if not re.fullmatch(r"[a-z0-9_-]{1,32}", command_name):
-                raise self.err("a Discord command name must be 1 to 32 letters, numbers, hyphens, or underscores")
+            if not re.fullmatch(r"[a-z0-9-]{1,32}", command_name):
+                raise self.err("a Discord command name must be 1 to 32 lowercase letters, numbers, or hyphens")
             if command_name in self.bot_commands:
                 raise self.err("this program already has a Discord slash command named %s" % command_name)
             if len(self.bot_commands) >= 100:
@@ -1268,8 +1268,8 @@ class Compiler:
                 else:
                     raise self.err("use 'with the text option called NAME', 'number option', 'whole number option', or 'yes or no option'")
                 option_name = self.take().lower()
-                if not re.fullmatch(r"[a-z0-9_-]{1,32}", option_name):
-                    raise self.err("a Discord option name must be 1 to 32 letters, numbers, hyphens, or underscores")
+                if not re.fullmatch(r"[a-z0-9-]{1,32}", option_name):
+                    raise self.err("a Discord option name must be 1 to 32 lowercase letters, numbers, or hyphens")
             self.expect("do")
             self.finish()
             py = "_plainly_discord_command_%s" % _m(command_name)
@@ -1650,8 +1650,8 @@ class Compiler:
             if not self.bot_context or self.bot_handler_kind != "command":
                 raise self.err("'the command option' only works inside a Discord slash-command handler")
             option_name = self.take().lower()
-            if not re.fullmatch(r"[a-z0-9_-]{1,32}", option_name):
-                raise self.err("a Discord option name must be 1 to 32 letters, numbers, hyphens, or underscores")
+            if not re.fullmatch(r"[a-z0-9-]{1,32}", option_name):
+                raise self.err("a Discord option name must be 1 to 32 lowercase letters, numbers, or hyphens")
             if not self.bot_option_name or option_name != self.bot_option_name:
                 raise self.err("this slash command declared a different option name")
             option_result_type = {"text": "text", "number": "number",
