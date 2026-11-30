@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.0
+
+- Add native Discord application slash commands with automatic global registration.
+- Handle Discord interaction events and send interaction callback replies with mentions disabled by default.
+- Add one required text, number, whole-number, or yes/no option to a slash command.
+- Keep the legacy Discord text-message and Telegram message handlers available.
+- Add a Krew Bot slash-command starter and local interaction tests.
+
+
 ## Core 0.7 (beginner-first syntax)
 
 - Align the README security disclosure with SECURITY.md: no independent audit or certification is claimed; passing CI is not a security certification.
