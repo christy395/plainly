@@ -17,14 +17,15 @@ class BotRuntimeError(RuntimeError):
     """A safe, user-facing bot integration error."""
 
 
-def _json_request(url, payload=None, timeout=35, headers=None):
+def _json_request(url, payload=None, timeout=35, headers=None, method=None):
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     request_headers = {"Accept": "application/json", "User-Agent": "Plainly/1.3.0"}
     if data is not None:
         request_headers["Content-Type"] = "application/json"
     if headers:
         request_headers.update(headers)
-    request = Request(url, data=data, headers=request_headers)
+    request = Request(url, data=data, headers=request_headers,
+                      method=method or ("POST" if data is not None else "GET"))
     try:
         with urlopen(request, timeout=timeout) as response:
             raw = response.read(2 * 1024 * 1024 + 1)
@@ -41,7 +42,7 @@ def _json_request(url, payload=None, timeout=35, headers=None):
         result = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
         raise BotRuntimeError("the bot service returned an invalid response") from None
-    if not isinstance(result, dict):
+    if not isinstance(result, (dict, list)):
         raise BotRuntimeError("the bot service returned an unexpected response")
     return result
 
@@ -116,7 +117,52 @@ def _discord_request(api, token, channel_id, text):
     )
 
 
-def _discord_session(token, handler, api, gateway, stop_event=None):
+def _discord_register_commands(api, token, commands):
+    """Publish this Plainly program's declared global application commands."""
+    if not commands:
+        return
+    headers = {
+        "Authorization": "Bot " + token,
+        "User-Agent": "DiscordBot (https://github.com/christy395/plainly, 1.6.0)",
+    }
+    application = _json_request(
+        api.rstrip("/") + "/oauth2/applications/@me",
+        headers=headers, method="GET",
+    )
+    application_id = application.get("id") if isinstance(application, dict) else None
+    if not re.fullmatch(r"[0-9]{1,24}", str(application_id or "")):
+        raise BotRuntimeError("Discord did not return a valid application identifier")
+
+    payload = []
+    for name, spec in sorted(commands.items()):
+        item = {
+            "name": name,
+            "description": spec.get("description") or ("Run the /%s command" % name),
+            "type": 1,
+        }
+        option_name = spec.get("option_name")
+        option_type = spec.get("option_type")
+        if option_name:
+            discord_types = {"text": 3, "integer": 4, "boolean": 5, "number": 10}
+            if option_type not in discord_types:
+                raise BotRuntimeError("Plainly declared an unsupported Discord option type")
+            item["options"] = [{
+                "type": discord_types[option_type],
+                "name": option_name,
+                "description": "Value for " + option_name,
+                "required": True,
+            }]
+        payload.append(item)
+
+    result = _json_request(
+        "%s/applications/%s/commands" % (api.rstrip("/"), application_id),
+        payload, headers=headers, method="PUT",
+    )
+    if not isinstance(result, list) or len(result) != len(payload):
+        raise BotRuntimeError("Discord did not confirm the declared slash commands")
+
+
+def _discord_session(token, handler, api, gateway, stop_event=None, commands=None):
     if stop_event is not None and stop_event.is_set():
         return
     try:
@@ -141,9 +187,11 @@ def _discord_session(token, handler, api, gateway, stop_event=None):
             raise BotRuntimeError("Discord sent an invalid heartbeat interval")
 
         sequence = None
-        # GUILDS is deliberately not requested. Message and content intents
-        # are enough for the message event used by this first integration.
-        intents = (1 << 9) | (1 << 12) | (1 << 15)
+        # Slash commands need the GUILDS intent. Request message intents only
+        # when this program also declares a text-message handler.
+        intents = 1 << 0
+        if handler is not None:
+            intents |= (1 << 9) | (1 << 12) | (1 << 15)
         ws.send(json.dumps({"op": 2, "d": {
             "token": token,
             "intents": intents,
@@ -208,7 +256,64 @@ def _discord_session(token, handler, api, gateway, stop_event=None):
                 user = data.get("user") or {}
                 self_user_id = str(user.get("id", "")) if isinstance(user, dict) else None
                 continue
+            if event_name == "INTERACTION_CREATE" and isinstance(data, dict):
+                if data.get("type") != 2:
+                    continue
+                command_data = data.get("data") or {}
+                command_name = command_data.get("name") if isinstance(command_data, dict) else None
+                command = (commands or {}).get(command_name)
+                if not isinstance(command, dict):
+                    continue
+                interaction_id = str(data.get("id") or "")
+                interaction_token = data.get("token")
+                if not re.fullmatch(r"[0-9]{1,24}", interaction_id) or not isinstance(interaction_token, str):
+                    continue
+                member = data.get("member") or {}
+                user = data.get("user") or (member.get("user") if isinstance(member, dict) else {}) or {}
+                if not isinstance(user, dict):
+                    user = {}
+                option_values = {}
+                raw_options = command_data.get("options", []) if isinstance(command_data, dict) else []
+                if isinstance(raw_options, list):
+                    for option in raw_options:
+                        if isinstance(option, dict) and isinstance(option.get("name"), str) and "value" in option:
+                            option_values[option["name"]] = option["value"]
+                event = {
+                    "platform": "discord",
+                    "command": command_name,
+                    "author": str(user.get("global_name") or user.get("username") or "Someone"),
+                    "author_id": str(user.get("id") or ""),
+                    "channel": str(data.get("channel_id") or ""),
+                    "guild": str(data.get("guild_id") or ""),
+                    "options": option_values,
+                    "is_bot": bool(user.get("bot", False)),
+                }
+                responded = [False]
+
+                def reply(value, target_id=interaction_id, target_token=interaction_token):
+                    if responded[0]:
+                        raise BotRuntimeError("a Discord slash command can only send one initial reply")
+                    content = str(value)
+                    if len(content) > 2000:
+                        content = content[:1997] + "..."
+                    _json_request(
+                        "%s/interactions/%s/%s/callback" %
+                        (api.rstrip("/"), target_id, target_token),
+                        {"type": 4, "data": {
+                            "content": content,
+                            "allowed_mentions": {"parse": []},
+                        }},
+                    )
+                    responded[0] = True
+
+                command["handler"](event, reply)
+                if not responded[0]:
+                    reply("Command completed.")
+                continue
+
             if event_name != "MESSAGE_CREATE" or not isinstance(data, dict):
+                continue
+            if handler is None:
                 continue
             author = data.get("author") or {}
             if not isinstance(author, dict):
@@ -234,10 +339,16 @@ def _discord_session(token, handler, api, gateway, stop_event=None):
 
             handler(event, reply)
 
-def run_discord_bot(token, handler, stop_event=None):
-    """Connect to the Discord Gateway and handle message-create events."""
+def run_discord_bot(token, handler, stop_event=None, commands=None):
+    """Connect to Discord and handle text messages and application commands."""
     if not token or not isinstance(token, str):
         raise BotRuntimeError("set PLAINLY_SECRET_DISCORD_TOKEN before starting the bot")
+    commands = commands or {}
+    if handler is None and not commands:
+        raise BotRuntimeError("declare a Discord message handler or at least one slash command")
+    if commands:
+        api = os.environ.get("PLAINLY_DISCORD_API", "https://discord.com/api/v10")
+        _discord_register_commands(api, token, commands)
     api = os.environ.get("PLAINLY_DISCORD_API", "https://discord.com/api/v10")
     gateway = os.environ.get("PLAINLY_DISCORD_GATEWAY",
                              "wss://gateway.discord.gg/?v=10&encoding=json")
@@ -245,7 +356,7 @@ def run_discord_bot(token, handler, stop_event=None):
     delay = 2
     while stop_event is None or not stop_event.is_set():
         try:
-            _discord_session(token, handler, api, gateway, stop_event)
+            _discord_session(token, handler, api, gateway, stop_event, commands)
             delay = 2
         except BotRuntimeError:
             raise
