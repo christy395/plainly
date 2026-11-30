@@ -19,7 +19,7 @@ class BotRuntimeError(RuntimeError):
 
 def _json_request(url, payload=None, timeout=35, headers=None, method=None):
     data = None if payload is None else json.dumps(payload).encode("utf-8")
-    request_headers = {"Accept": "application/json", "User-Agent": "Plainly/1.3.0"}
+    request_headers = {"Accept": "application/json", "User-Agent": "Plainly/1.6.0"}
     if data is not None:
         request_headers["Content-Type"] = "application/json"
     if headers:
@@ -126,7 +126,7 @@ def _discord_register_commands(api, token, commands):
         "User-Agent": "DiscordBot (https://github.com/christy395/plainly, 1.6.0)",
     }
     application = _json_request(
-        api.rstrip("/") + "/oauth2/applications/@me",
+        api.rstrip("/") + "/users/@me",
         headers=headers, method="GET",
     )
     application_id = application.get("id") if isinstance(application, dict) else None
@@ -308,7 +308,7 @@ def _discord_session(token, handler, api, gateway, stop_event=None, commands=Non
 
                 command["handler"](event, reply)
                 if not responded[0]:
-                    reply("Command completed.")
+                    reply("The command finished without sending a reply.")
                 continue
 
             if event_name != "MESSAGE_CREATE" or not isinstance(data, dict):
