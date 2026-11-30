@@ -16,7 +16,7 @@ say the words You are not a teenager end words
 end if
 ```
 
-<sub>Current version: **1.5.0** · License: MIT · Status: early public release · Security review: not independently audited</sub>
+<sub>Current version: **1.6.0** · License: MIT · Status: early public release · Security review: not independently audited</sub>
 
 > **Security notice:** Plainly has not been independently audited or certified. Passing automated tests does not prove that it is a secure sandbox. The legacy compatibility runtime executes generated Python, and the independent core still runs inside the host Python process. Do not use it to run untrusted multi-user programs without separate operating-system, container, or virtual-machine isolation. Review [SECURITY.md](SECURITY.md) and [HOSTING.md](HOSTING.md) before deployment.
 
@@ -472,15 +472,53 @@ The same settings can be supplied with `PORT`, `PLAINLY_HOST`, and comma-separat
 
 ## Discord and Telegram bots
 
-The Python interpreter includes first-version, text-based bot integrations. They let a Plainly program respond to incoming messages and send a text reply. Install the optional dependency for Discord:
+The Python runtime supports Telegram text-message handlers, Discord text-message handlers, and native Discord application slash commands. Install the optional Discord WebSocket dependency:
 
 ```sh
 python3 -m pip install ".[bots]"
 ```
 
-Telegram uses Bot API long polling and does not require the optional WebSocket package. Discord uses the Gateway WebSocket and requires the Message Content Intent to be enabled for the bot application.
+### Discord slash commands
 
-A Telegram example:
+Declare a command with a `when someone uses the Discord command NAME` block. Plainly registers the declared commands with your Discord application when the bot starts and handles interaction replies.
+
+```plain
+allow running a Discord bot
+
+when someone uses the Discord command ping do
+reply with the words Pong!
+end when
+
+when someone uses the Discord command say with the text option called message do
+let response be the command option message
+reply with response
+end when
+
+start the Discord bot
+```
+
+Supported first-version command options are one required `text`, `number`, `whole number`, or `yes or no` option per command. Inside a command handler, use `the command name`, `the command user`, `the command channel`, and `the command option NAME`. Commands are registered globally, so Discord may take a little while to show newly registered commands everywhere. Plainly currently syncs the command list declared by the program; use a dedicated Discord application for it.
+
+### Discord text messages
+
+A text-message handler remains available for prefix-style or conversational message processing:
+
+```plain
+allow running a Discord bot
+when a Discord message arrives do
+let said be the message text
+if said contains the words hello end words then
+reply with the words Hello followed by the message author
+end if
+end when
+start the Discord bot
+```
+
+Text-message handlers require the Message Content Intent to be enabled in the Discord Developer Portal. Slash-command-only programs do not request the Message Content Intent.
+
+### Telegram messages
+
+Telegram uses Bot API long polling and does not require the optional WebSocket package:
 
 ```plain
 allow running a Telegram bot
@@ -495,25 +533,12 @@ end when
 start the Telegram bot
 ```
 
-A Discord example:
-
-```plain
-allow running a Discord bot
-when a Discord message arrives do
-let said be the message text
-if said contains the words hello end words then
-reply with the words Hello followed by the message author
-end if
-end when
-start the Discord bot
-```
-
 Store tokens in environment secrets, never in source code:
 
 - Telegram: `PLAINLY_SECRET_TELEGRAM_TOKEN`
 - Discord: `PLAINLY_SECRET_DISCORD_TOKEN`
 
-The current integrations handle ordinary text messages and text replies. They do not yet implement slash commands, interactions, reactions, attachments, voice, or Telegram webhooks. Read [HOSTING.md](HOSTING.md) before deploying bots.
+The current adapters send text replies. Discord subcommands, autocomplete, components, reactions, attachments, and voice are not implemented yet. Read [HOSTING.md](HOSTING.md) before deploying bots. The Krew Bot starter is in [`krew_bot.plain`](krew_bot.plain).
 
 ## Running Plainly across devices and operating systems
 
