@@ -298,6 +298,7 @@ def _recall(name, spec):
 _ROUTES = {}
 _TL = threading.local()
 _BOT_HANDLERS = {}
+_BOT_COMMAND_HANDLERS = {}
 _BOT_LOCAL = threading.local()
 _SERVER_CONFIG = {"host": None, "port": None, "allowed_hosts": []}
 
@@ -306,11 +307,39 @@ def _set_bot_handler(platform, handler):
     _BOT_HANDLERS[platform] = handler
 
 
+def _set_bot_command(platform, name, option_name, option_type, handler):
+    """Register one slash-command handler compiled from a Plainly when block."""
+    if platform != "discord":
+        raise PlainlyRuntimeError("slash commands are currently supported for Discord only")
+    if not re.fullmatch(r"[a-z0-9_-]{1,32}", str(name)):
+        raise PlainlyRuntimeError("the Discord slash command name is invalid")
+    commands = _BOT_COMMAND_HANDLERS.setdefault(platform, {})
+    if name in commands:
+        raise PlainlyRuntimeError("the Discord slash command is already registered")
+    descriptions = {"text": 3, "integer": 4, "boolean": 5, "number": 10}
+    if option_name and option_type not in descriptions:
+        raise PlainlyRuntimeError("the Discord slash command option type is not supported")
+    commands[name] = {
+        "handler": handler,
+        "description": "Run the /%s command" % name,
+        "option_name": option_name,
+        "option_type": option_type,
+    }
+
+
 def _bot_field(name):
     event = getattr(_BOT_LOCAL, "event", None)
     if event is None or name not in event:
-        raise PlainlyRuntimeError("that message detail is not available here")
+        raise PlainlyRuntimeError("that bot detail is not available here")
     return event[name]
+
+
+def _bot_option(name):
+    event = getattr(_BOT_LOCAL, "event", None)
+    options = event.get("options") if isinstance(event, dict) else None
+    if not isinstance(options, dict) or name not in options:
+        raise PlainlyRuntimeError("the slash command did not include the option %r" % name)
+    return options[name]
 
 
 def _bot_reply(value):
@@ -322,18 +351,25 @@ def _bot_reply(value):
 
 def _start_bot(platform):
     handler = _BOT_HANDLERS.get(platform)
-    if handler is None:
-        raise PlainlyRuntimeError("add a 'when a %s message arrives' handler before starting the bot" % platform.title())
+    command_definitions = dict(_BOT_COMMAND_HANDLERS.get(platform, {}))
+    if handler is None and not command_definitions:
+        raise PlainlyRuntimeError(
+            "add a message handler or slash-command handler before starting the %s bot" % platform.title()
+        )
+    if platform == "telegram" and handler is None:
+        raise PlainlyRuntimeError("Telegram currently needs a 'when a Telegram message arrives' handler")
     secret_name = "PLAINLY_SECRET_%s_TOKEN" % platform.upper()
     token = os.environ.get(secret_name, "")
     if not token:
         raise PlainlyRuntimeError("set %s in your hosting provider's app secrets before starting the bot" % secret_name)
 
-    def dispatch(event, reply):
+    def dispatch(event, reply, selected_handler=handler):
+        if selected_handler is None:
+            return
         _BOT_LOCAL.event = event
         _BOT_LOCAL.reply = reply
         try:
-            handler()
+            selected_handler()
         except (PlainlyRuntimeError, ZeroDivisionError) as exc:
             print("Plainly bot handler stopped: %s" % exc, file=sys.stderr)
         finally:
@@ -345,8 +381,16 @@ def _start_bot(platform):
 
     try:
         import plainly_bots
-        runner = plainly_bots.run_discord_bot if platform == "discord" else plainly_bots.run_telegram_bot
-        runner(token, dispatch)
+        if platform == "discord":
+            command_callbacks = {
+                name: dict(spec, handler=lambda event, reply, fn=spec["handler"]: dispatch(event, reply, fn))
+                for name, spec in command_definitions.items()
+            }
+            plainly_bots.run_discord_bot(
+                token, dispatch if handler is not None else None, commands=command_callbacks
+            )
+        else:
+            plainly_bots.run_telegram_bot(token, dispatch)
     except ImportError:
         raise PlainlyRuntimeError("the optional Plainly bot runtime is not installed") from None
     except plainly_bots.BotRuntimeError as exc:
@@ -517,7 +561,7 @@ RUNTIME = {n: globals()[n] for n in (
     "_show _say _cat _record _read _read_numbers _read_lines _write _count _at "
     "_length _sqrt _abs _largest _smallest _rounded _parsed _ask _orelse "
     "_route _reply _el _box _btn _page _visitor _serve _use_memory _remember _recall "
-    "_set_bot_handler _bot_field _bot_reply _start_bot").split()}
+    "_set_bot_handler _set_bot_command _bot_field _bot_option _bot_reply _start_bot").split()}
 SAFE_BUILTINS = {"range": range, "len": len, "int": int}
 
 # ------------------------------------------------------------ C runtime
@@ -617,8 +661,11 @@ class Compiler:
         self.perms = set()
         self.route = False
         self.bot_context = None
+        self.bot_handler_kind = None
+        self.bot_option_type = None
         self.bot_permissions = set()
         self.bot_handlers = {}
+        self.bot_commands = {}
         self.memory = None
         self.routes = set()
         self.page_names = {}
@@ -1107,6 +1154,15 @@ class Compiler:
             if b.get("bot_platform"):
                 self.emit("_set_bot_handler(%r, %s)" % (b["bot_platform"], b["py"]))
                 self.bot_context = None
+                self.bot_handler_kind = None
+                self.bot_option_type = None
+            elif b.get("bot_command_platform"):
+                self.emit("_set_bot_command(%r, %r, %r, %r, %s)" % (
+                    b["bot_command_platform"], b["bot_command_name"],
+                    b["bot_command_option_name"], b["bot_command_option_type"], b["py"]))
+                self.bot_context = None
+                self.bot_handler_kind = None
+                self.bot_option_type = None
             else:
                 self.emit("_route(%r, %s)" % (b["path"], b["py"]))
                 self.route = False
@@ -1185,6 +1241,43 @@ class Compiler:
         if self.blocks:
             raise self.err("'when' blocks must be at the top level of the program")
         self.take()
+        if self.match("someone", "uses", "the", "discord", "command"):
+            if "discord" not in self.bot_permissions:
+                raise self.err("ask permission first with 'allow running a Discord bot'")
+            command_name = self.take().lower()
+            if not re.fullmatch(r"[a-z0-9_-]{1,32}", command_name):
+                raise self.err("a Discord command name must be 1 to 32 letters, numbers, hyphens, or underscores")
+            if command_name in self.bot_commands:
+                raise self.err("this program already has a Discord slash command named %s" % command_name)
+            option_name = None
+            option_type = None
+            if self.match("with", "the"):
+                if self.match("text", "option", "called"):
+                    option_type = "text"
+                elif self.match("number", "option", "called"):
+                    option_type = "number"
+                elif self.match("whole", "number", "option", "called"):
+                    option_type = "integer"
+                elif self.match("yes", "or", "no", "option", "called"):
+                    option_type = "boolean"
+                else:
+                    raise self.err("use 'with the text option called NAME', 'number option', 'whole number option', or 'yes or no option'")
+                option_name = self.take().lower()
+                if not re.fullmatch(r"[a-z0-9_-]{1,32}", option_name):
+                    raise self.err("a Discord option name must be 1 to 32 letters, numbers, hyphens, or underscores")
+            self.expect("do")
+            self.finish()
+            py = "_plainly_discord_command_%s" % _m(command_name)
+            self.bot_commands[command_name] = option_type
+            self.emit("def %s():" % py)
+            self.open_block("when", boundary=True, bot_command_platform="discord",
+                            bot_command_name=command_name, bot_command_option_name=option_name,
+                            bot_command_option_type=option_type, py=py)
+            self.bot_context = "discord"
+            self.bot_handler_kind = "command"
+            self.bot_option_type = option_type
+            return
+
         platform = None
         if self.match("a", "discord", "message", "arrives"):
             platform = "discord"
@@ -1202,6 +1295,7 @@ class Compiler:
             self.emit("def %s():" % py)
             self.open_block("when", boundary=True, bot_platform=platform, py=py)
             self.bot_context = platform
+            self.bot_handler_kind = "message"
             return
         self.expect("someone", "visits", "the", "path")
         words = self.words_until("do")
@@ -1331,8 +1425,8 @@ class Compiler:
             self.finish()
             if "discord" not in self.bot_permissions:
                 raise self.err("ask permission first with 'allow running a Discord bot'")
-            if "discord" not in self.bot_handlers:
-                raise self.err("add a 'when a Discord message arrives' handler before starting the bot")
+            if "discord" not in self.bot_handlers and not self.bot_commands:
+                raise self.err("add a Discord message handler or 'when someone uses the Discord command NAME' handler before starting the bot")
             self.emit("_start_bot('discord')")
             return
         if self.match("the", "telegram", "bot"):
@@ -1512,24 +1606,49 @@ class Compiler:
             return "_visitor(%r)" % self.take().lower(), "text"
         if self.match("the", "message", "text"):
             self.no_native("bots")
-            if not self.bot_context:
+            if not self.bot_context or self.bot_handler_kind != "message":
                 raise self.err("'the message text' only works inside a bot message handler")
             return "_bot_field('text')", "text"
         if self.match("the", "message", "author"):
             self.no_native("bots")
-            if not self.bot_context:
+            if not self.bot_context or self.bot_handler_kind != "message":
                 raise self.err("'the message author' only works inside a bot message handler")
             return "_bot_field('author')", "text"
         if self.match("the", "message", "channel"):
             self.no_native("bots")
-            if not self.bot_context:
+            if not self.bot_context or self.bot_handler_kind != "message":
                 raise self.err("'the message channel' only works inside a bot message handler")
             return "_bot_field('channel')", "text"
         if self.match("the", "message", "is", "from", "a", "bot"):
             self.no_native("bots")
-            if not self.bot_context:
+            if not self.bot_context or self.bot_handler_kind != "message":
                 raise self.err("message details only work inside a bot message handler")
             return "_bot_field('is_bot')", "truth"
+        if self.match("the", "command", "name"):
+            self.no_native("bots")
+            if not self.bot_context or self.bot_handler_kind != "command":
+                raise self.err("'the command name' only works inside a Discord slash-command handler")
+            return "_bot_field('command')", "text"
+        if self.match("the", "command", "user"):
+            self.no_native("bots")
+            if not self.bot_context or self.bot_handler_kind != "command":
+                raise self.err("'the command user' only works inside a Discord slash-command handler")
+            return "_bot_field('author')", "text"
+        if self.match("the", "command", "channel"):
+            self.no_native("bots")
+            if not self.bot_context or self.bot_handler_kind != "command":
+                raise self.err("'the command channel' only works inside a Discord slash-command handler")
+            return "_bot_field('channel')", "text"
+        if self.match("the", "command", "option"):
+            self.no_native("bots")
+            if not self.bot_context or self.bot_handler_kind != "command":
+                raise self.err("'the command option' only works inside a Discord slash-command handler")
+            option_name = self.take().lower()
+            if not re.fullmatch(r"[a-z0-9_-]{1,32}", option_name):
+                raise self.err("a Discord option name must be 1 to 32 letters, numbers, hyphens, or underscores")
+            option_result_type = {"text": "text", "number": "number",
+                                  "integer": "number", "boolean": "truth"}.get(self.bot_option_type)
+            return "_bot_option(%r)" % option_name, option_result_type or "text"
         if self.match("what", "the", "user", "types"):
             return ("p_ask()" if self.native else "_ask()"), "text"
         for phrase, fn, rt in ((("the", "contents", "of", "the", "file"), "_read", "text"),
@@ -1688,6 +1807,7 @@ def run_source(src, filename="program"):
     PERMS.update(perms)
     _ROUTES.clear()
     _BOT_HANDLERS.clear()
+    _BOT_COMMAND_HANDLERS.clear()
     _MEM["file"] = None
     ns = dict(RUNTIME)
     ns["__builtins__"] = SAFE_BUILTINS
