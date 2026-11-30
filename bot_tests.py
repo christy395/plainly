@@ -161,6 +161,14 @@ class BotIntegrationTests(unittest.TestCase):
             process.terminate()
             process.wait(timeout=4)
 
+    def test_krew_bot_slash_example_passes_plainly_checker(self):
+        sample = os.path.join(ROOT, "krew_bot.plain")
+        result = subprocess.run(
+            [sys.executable, PLAINLY, "check", sample],
+            cwd=ROOT, capture_output=True, text=True, timeout=5,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_discord_slash_command_registers_and_replies(self):
         try:
             import websockets.sync.client  # noqa: F401
