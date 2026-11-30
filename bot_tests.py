@@ -161,6 +161,68 @@ class BotIntegrationTests(unittest.TestCase):
             process.terminate()
             process.wait(timeout=4)
 
+    def test_discord_slash_command_registers_and_replies(self):
+        try:
+            import websockets.sync.client  # noqa: F401
+        except ImportError:
+            self.skipTest("optional websockets dependency is not installed")
+        import mock_bots
+
+        rest_port, gateway_port = free_port(), free_port()
+        interaction = {
+            "id": "555555",
+            "application_id": "123456789",
+            "type": 2,
+            "token": "INTERACTIONTOKEN",
+            "guild_id": "777",
+            "channel_id": "888",
+            "member": {"user": {"id": "42", "username": "Alex", "global_name": "Alex"}},
+            "data": {
+                "name": "say",
+                "options": [{"name": "message", "type": 3, "value": "Hello from Plainly"}],
+            },
+        }
+        mock = mock_bots.DiscordMock(rest_port, gateway_port, interaction=interaction)
+        path = self.write_program("slash.plain",
+            "allow running a Discord bot\n"
+            "when someone uses the Discord command say with the text option called message do\n"
+            "let response be the command option message\n"
+            "reply with response\n"
+            "end when\n"
+            "start the Discord bot\n")
+        env = dict(os.environ, PLAINLY_SECRET_DISCORD_TOKEN="TESTTOKEN",
+                   PLAINLY_DISCORD_API="http://127.0.0.1:%d" % rest_port,
+                   PLAINLY_DISCORD_GATEWAY="ws://127.0.0.1:%d/" % gateway_port)
+        process = self.start_program(path, env)
+        try:
+            registered = wait_until(lambda: len(mock.commands) == 1 and
+                                     any(item[0].endswith("/callback") for item in mock.posts))
+            if not registered:
+                process.terminate()
+                stdout, stderr = process.communicate(timeout=4)
+                self.fail("Discord slash command did not register and reply. stdout=%r stderr=%r" %
+                          (stdout, stderr))
+            self.assertEqual(mock.commands[0]["name"], "say")
+            self.assertEqual(mock.commands[0]["description"], "Run the /say command")
+            self.assertEqual(mock.commands[0]["options"][0]["name"], "message")
+            self.assertEqual(mock.commands[0]["options"][0]["type"], 3)
+            callback = next(item for item in mock.posts if item[0].endswith("/callback"))
+            self.assertEqual(callback[0], "/interactions/555555/INTERACTIONTOKEN/callback")
+            self.assertEqual(callback[1], {
+                "type": 4,
+                "data": {
+                    "content": "Hello from Plainly",
+                    "allowed_mentions": {"parse": []},
+                },
+            })
+            self.assertEqual(mock.identify[0]["intents"], 1)
+            self.assertEqual(mock.command_auth, "Bot TESTTOKEN")
+        finally:
+            process.terminate()
+            process.wait(timeout=4)
+            mock.rest.shutdown()
+            mock.rest.server_close()
+
     def test_discord_stop_event_is_respected_before_connecting(self):
         import threading
         import plainly_bots
@@ -189,6 +251,13 @@ class BotIntegrationTests(unittest.TestCase):
             cwd=self.directory, capture_output=True, text=True, timeout=5)
         self.assertNotEqual(no_handler.returncode, 0)
         self.assertIn("before starting", no_handler.stderr)
+        slash_without_permission = subprocess.run(
+            [sys.executable, PLAINLY, "check", self.write_program(
+                "slash_no_permission.plain",
+                "when someone uses the Discord command ping do\nend when\n")],
+            cwd=self.directory, capture_output=True, text=True, timeout=5)
+        self.assertNotEqual(slash_without_permission.returncode, 0)
+        self.assertIn("ask permission first", slash_without_permission.stderr)
 
 
 if __name__ == "__main__":
