@@ -74,7 +74,7 @@ class DiscordMock:
                 self.wfile.write(data)
 
             def do_GET(self):
-                if self.path == "/oauth2/applications/@me":
+                if self.path == "/users/@me":
                     outer.app_auth = self.headers.get("Authorization")
                     return self._json({"id": "123456789"})
                 self.send_error(404)
