@@ -156,7 +156,7 @@ class BotIntegrationTests(unittest.TestCase):
             self.assertEqual(mock.posts[0][1], {"content": "Hello Bob", "allowed_mentions": {"parse": []}})
             self.assertEqual(mock.posts[0][2], "Bot TESTTOKEN")
             self.assertTrue(mock.posts[0][3].startswith("DiscordBot ("))
-            self.assertEqual(mock.identify[0]["intents"], 37376)
+            self.assertEqual(mock.identify[0]["intents"], 37377)
         finally:
             process.terminate()
             process.wait(timeout=4)
