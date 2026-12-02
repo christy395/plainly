@@ -696,6 +696,7 @@ The example files are currently in the repository root:
 | `app.plain` | Page inputs and a server response |
 | `telegram_bot.plain` | Telegram text-message bot example |
 | `discord_bot.plain` | Discord text-message bot example |
+| `krew_bot.plain` | Ready-to-customize Discord slash-command bot with `/ping`, `/help`, `/say`, and `/about` |
 | `speed.plain` | Native compilation example |
 
 The bot examples require the corresponding environment secret and optional bot dependency. `krew_bot.plain` demonstrates native Discord slash commands and does not require Message Content Intent. The text-message Discord example does require Message Content Intent.
