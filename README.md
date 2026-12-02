@@ -69,7 +69,7 @@ The 1.5.0 repository includes the existing 1.4 language implementation and a new
 - A repair command for common syntax mistakes. It writes a separate fixed file and never adds file permissions automatically.
 - Explicit file permissions and a small persistent memory feature.
 - A small Python web server with routes, pages, input boxes, buttons, and provider-configurable host/port settings.
-- Basic text-message integrations for Discord and Telegram bots in the Python runtime.
+- Discord slash commands with automatic global registration, plus text-message handlers for Discord and Telegram in the Python runtime.
 - A secure-by-default project manifest and app/game scaffolder with Android, iOS, Windows, Linux, and macOS target declarations.
 - A provider process adapter for starting, stopping, checking, and reading logs from individual Plainly app processes.
 - A browser editor that runs its supported language subset without installing Python.
@@ -698,7 +698,7 @@ The example files are currently in the repository root:
 | `discord_bot.plain` | Discord text-message bot example |
 | `speed.plain` | Native compilation example |
 
-The bot examples use the first-version text-message integrations described above. They require the corresponding environment secret; Discord also requires the optional bot dependency and enabled Message Content Intent.
+The bot examples require the corresponding environment secret and optional bot dependency. `krew_bot.plain` demonstrates native Discord slash commands and does not require Message Content Intent. The text-message Discord example does require Message Content Intent.
 
 ## Tests and security
 
@@ -744,7 +744,7 @@ This release does not include Rust or Go compiler backends. The existing native 
 - File permissions, memory selection, bot handlers, and website routes are process-level runtime state. Run each tenant in a separate process and private workspace.
 - Plainly does not impose general CPU, memory, process-count, disk, network, or wall-clock quotas. Hosting providers must enforce these outside the runtime.
 - The built-in web server is small and should sit behind a managed HTTPS reverse proxy. It is not a full production web framework or a multi-tenant application server.
-- Discord and Telegram integrations currently support simple text-message handling and text replies only. They do not yet cover slash commands, interactions, reactions, attachments, voice, or Telegram webhooks.
+- Discord supports global application slash commands with one required option per command (text, number, whole number, or yes/no), as well as text-message handlers. Telegram currently supports text-message handlers. Discord subcommands, autocomplete, components, reactions, attachments, voice, and Telegram webhooks are not implemented.
 - Bytecode v1 is a compute-only subset; it does not support files, memory, websites, or bots.
 - The provider process adapter has an in-memory registry and does not implement persistent job recovery, customer authentication, billing, or OS isolation. Its stop operation validates finite timeouts, and Discord Gateway sessions poll provider stop requests during receive waits.
 - The native compiler supports only a subset of the language and produces an executable with the privileges of the account running it.
@@ -771,7 +771,8 @@ This release does not include Rust or Go compiler backends. The existing native 
 - [x] Versioned binary .pbc format (format 3) and a dedicated bytecode VM for the supported compute subset.
 - [x] Safe `at(list, position)` builtin for one-based list access, implemented consistently in both independent execution backends.
 - [x] Provider-controlled host, port, and Host-header allowlist for the small website server.
-- [x] Basic Discord and Telegram text-message bot integrations.
+- [x] Discord and Telegram text-message bot integrations.
+- [x] Native Discord slash commands with automatic global registration, interaction handling, typed single options, and a Krew Bot starter.
 - [x] A Python process adapter for provider-managed app lifecycle and logs.
 - [x] Local mock-based integration tests for bot and hosting behavior.
 - [x] Discord Gateway heartbeat scheduling, acknowledgement checks, reconnect handling, and safe mention defaults.
@@ -813,7 +814,7 @@ This release does not include Rust or Go compiler backends. The existing native 
 - [ ] Migrate the full legacy language feature set to the independent implementation, then retire the generated-Python execution path.
 - [ ] Production-grade container or VM isolation examples and provider-specific resource controls.
 - [ ] Durable job recovery, health monitoring, metrics, quotas, and automatic restarts in a provider control plane.
-- [ ] More complete bot features, including Discord interactions and Telegram webhook support.
+- [ ] Expand Discord command options to multiple arguments, subcommands, autocomplete, and components; add Telegram webhook support.
 - [ ] Native app/game runtime and build adapters for Android, iOS, Windows, Linux, and macOS.
 - [ ] Shared graphics, audio, input, UI, storage, and lifecycle APIs for games and applications.
 - [ ] Reproducible builds, signed artifacts, software bill of materials, and verified dependency lockfiles.
